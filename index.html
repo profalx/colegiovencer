@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ensino de Química - Prof. Alexandre Santos</title>
+<style>
+/* ========= CORES E FONTE (edite aqui) ========= */
+:root {
+  --fundo: #FFFFFF;
+  --azul: #1A73E8;
+  --azul-escuro: #0D47A1;
+  --cinza: #F8F9FA;
+  --borda: #E3E6EA;
+  --texto: #202124;
+  --texto-suave: #5F6368;
+  --verde: #137333;
+  --vermelho: #C5221F;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Inter, Roboto, Arial, sans-serif; background: var(--fundo); color: var(--texto); line-height: 1.6; }
+[hidden] { display: none !important; }
+a { color: var(--azul); }
+button, input, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--azul); outline-offset: 2px; }
+
+/* ========= MENU SUPERIOR ========= */
+header { border-bottom: 1px solid var(--borda); }
+nav { max-width: 820px; margin: auto; padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 4px; }
+nav a { padding: 6px 12px; border-radius: 20px; text-decoration: none; color: var(--texto-suave); font-size: .92rem; }
+nav a.ativo { background: #E8F0FE; color: var(--azul-escuro); font-weight: 600; }
+
+main { max-width: 820px; margin: auto; padding: 32px 16px 64px; }
+h2 { color: var(--azul-escuro); margin-bottom: 4px; }
+.subtitulo { color: var(--texto-suave); margin-bottom: 28px; }
+h3 { margin: 28px 0 12px; font-size: 1.05rem; }
+
+/* ========= PÁGINA INICIAL ========= */
+#inicio { min-height: 80vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+#logo { font-size: clamp(2rem, 7vw, 3.4rem); color: var(--azul); letter-spacing: -1px; line-height: 1.2; }
+#busca { width: 100%; max-width: 580px; margin: 28px 0; padding: 14px 22px; border: 1px solid var(--borda); border-radius: 30px; }
+#busca:hover, #busca:focus { box-shadow: 0 2px 10px rgba(32,33,36,.14); }
+.atalhos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; width: 100%; max-width: 640px; }
+.atalhos a { background: var(--cinza); border: 1px solid var(--borda); border-radius: 10px; padding: 16px 8px; text-decoration: none; color: var(--texto); font-weight: 500; }
+.atalhos a:hover { border-color: var(--azul); color: var(--azul-escuro); }
+#resultados { width: 100%; max-width: 580px; text-align: left; margin-bottom: 20px; }
+#resultados button { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--borda); padding: 10px 8px; cursor: pointer; }
+#resultados button:hover { background: var(--cinza); }
+
+/* ========= CARTÕES E BOTÕES ========= */
+.cartao { background: var(--cinza); border: 1px solid var(--borda); border-radius: 12px; padding: 20px; margin-bottom: 16px; overflow-wrap: anywhere; }
+.cartao h4 { font-size: 1rem; margin-bottom: 4px; }
+.suave { color: var(--texto-suave); font-size: .9rem; }
+.botao { display: inline-block; background: var(--azul); color: #fff; border: 0; border-radius: 6px; padding: 9px 18px; cursor: pointer; text-decoration: none; margin-top: 12px; }
+.botao:hover { background: var(--azul-escuro); }
+.video { width: 100%; aspect-ratio: 16/9; border: 0; border-radius: 8px; margin-top: 12px; background: #E8EAED; display: flex; align-items: center; justify-content: center; text-align: center; color: var(--texto-suave); padding: 8px; }
+.destaque { outline: 3px solid var(--azul); }
+
+/* ========= EXERCÍCIOS ========= */
+.opcao { display: block; width: 100%; text-align: left; background: #fff; border: 1px solid var(--borda); border-radius: 8px; padding: 10px 14px; margin-top: 8px; cursor: pointer; }
+.opcao:hover { border-color: var(--azul); }
+.opcao.certa { border-color: var(--verde); background: #E6F4EA; }
+.opcao.errada { border-color: var(--vermelho); background: #FCE8E6; }
+.feedback { margin-top: 10px; font-weight: 600; }
+
+/* ========= FÓRUM ========= */
+form input, form textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 8px; margin-top: 8px; background: #fff; }
+.resposta { border-left: 3px solid var(--azul); background: #fff; padding: 10px 14px; margin-top: 12px; border-radius: 0 8px 8px 0; }
+
+@media (max-width: 560px) { .atalhos { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+
+<header id="topo" hidden>
+  <nav aria-label="Menu principal">
+    <a href="#inicio">Início</a>
+    <a href="#aulas">Aulas</a>
+    <a href="#exercicios">Exercícios</a>
+    <a href="#tarefas">Tarefas de Casa</a>
+    <a href="#forum">Fórum</a>
+  </nav>
+</header>
+
+<main>
+  <section id="inicio" class="secao">
+    <h1 id="logo"></h1>
+    <p class="suave" id="slogan"></p>
+    <input id="busca" type="search" placeholder="Buscar aulas, exercícios ou dúvidas..." aria-label="Buscar no portal">
+    <div id="resultados" aria-live="polite"></div>
+    <div class="atalhos">
+      <a href="#aulas">Aulas</a>
+      <a href="#exercicios">Exercícios</a>
+      <a href="#tarefas">Tarefas de Casa</a>
+      <a href="#forum">Fórum Tira-Dúvidas</a>
+    </div>
+  </section>
+
+  <section id="aulas" class="secao" hidden>
+    <h2>Aulas</h2>
+    <p class="subtitulo">Conteúdo organizado por módulos.</p>
+    <div id="lista-aulas"></div>
+  </section>
+
+  <section id="exercicios" class="secao" hidden>
+    <h2>Exercícios</h2>
+    <p class="subtitulo">Clique em uma alternativa para ver se acertou. <strong id="placar"></strong></p>
+    <div id="lista-exercicios"></div>
+  </section>
+
+  <section id="tarefas" class="secao" hidden>
+    <h2>Tarefas de Casa</h2>
+    <p class="subtitulo">Ordenadas pela data de entrega.</p>
+    <div id="lista-tarefas"></div>
+  </section>
+
+  <section id="forum" class="secao" hidden>
+    <h2>Fórum Tira-Dúvidas</h2>
+    <p class="subtitulo">Versão de demonstração: sua pergunta fica salva apenas neste navegador.</p>
+    <form id="form-duvida" class="cartao">
+      <input id="nome" placeholder="Seu nome" aria-label="Seu nome" maxlength="60" required>
+      <textarea id="duvida" rows="3" placeholder="Escreva sua dúvida" aria-label="Sua dúvida" maxlength="1000" required></textarea>
+      <button class="botao" type="submit">Publicar pergunta</button>
+    </form>
+    <div id="lista-forum"></div>
+  </section>
+</main>
+
+<script>
+/* =====================================================================
+   CONTEÚDO DO SITE — EDITE SOMENTE ESTA PARTE
+   Mantenha as aspas e as vírgulas. Para adicionar um item, copie um
+   bloco { ... }, cole logo abaixo e altere os textos.
+   ===================================================================== */
+const DISCIPLINA = "Ensino de Química";
+const SLOGAN = "Prof. Alexandre Santos";
+
+/* AULAS
+   video: link de incorporação, ex.: "https://www.youtube.com/embed/CODIGO_DO_VIDEO"
+   pdf:   link ou nome do arquivo, ex.: "materiais/aula1.pdf"
+   Deixe "" enquanto não tiver o link. */
+const AULAS = [
+  { modulo: "Módulo 1 — Matéria e átomos", itens: [
+    { titulo: "Matéria e suas transformações", resumo: "Substâncias, misturas, fenômenos físicos e químicos.", video: "", pdf: "" },
+    { titulo: "Modelos atômicos", resumo: "Dalton, Thomson, Rutherford e Bohr.", video: "", pdf: "" }
+  ]},
+  { modulo: "Módulo 2 — Tabela periódica e ligações", itens: [
+    { titulo: "Tabela periódica", resumo: "Grupos, períodos e propriedades periódicas.", video: "", pdf: "" },
+    { titulo: "Ligações químicas", resumo: "Ligações iônica, covalente e metálica.", video: "", pdf: "" }
+  ]}
+];
+
+/* EXERCÍCIOS
+   correta: posição da resposta certa, contando a partir de 0
+   (0 = primeira opção, 1 = segunda...) */
+const EXERCICIOS = [
+  { pergunta: "Qual é a fórmula química da água?", opcoes: ["CO₂", "H₂O", "O₂"], correta: 1,
+    explicacao: "A molécula de água tem 2 átomos de hidrogênio e 1 de oxigênio." },
+  { pergunta: "O número atômico de um elemento indica a quantidade de:", opcoes: ["prótons", "nêutrons", "prótons mais nêutrons"], correta: 0,
+    explicacao: "O número atômico (Z) é o número de prótons. A soma de prótons e nêutrons é o número de massa." },
+  { pergunta: "Que tipo de ligação ocorre no cloreto de sódio (NaCl)?", opcoes: ["Covalente", "Metálica", "Iônica"], correta: 2,
+    explicacao: "O sódio transfere um elétron ao cloro, formando íons que se atraem." }
+];
+
+/* TAREFAS — data no formato AAAA-MM-DD */
+const TAREFAS = [
+  { titulo: "Misturas no dia a dia", entrega: "2026-12-11", instrucoes: "Liste 5 misturas encontradas em casa e classifique cada uma como homogênea ou heterogênea." },
+  { titulo: "Distribuição eletrônica", entrega: "2026-12-15", instrucoes: "Faça a distribuição eletrônica do sódio (Z = 11), do cloro (Z = 17) e do cálcio (Z = 20)." },
+  { titulo: "Resumo: modelos atômicos", entrega: "2026-12-18", instrucoes: "Monte um quadro comparando os modelos de Dalton, Thomson, Rutherford e Bohr." }
+];
+
+/* FÓRUM — escreva a resposta do professor em "resposta" ("" = sem resposta) */
+const DUVIDAS = [
+  { nome: "Mariana", texto: "Qual a diferença entre átomo e molécula?", resposta: "O átomo é a unidade que caracteriza um elemento. A molécula é um conjunto de átomos unidos por ligações covalentes, como H₂O." },
+  { nome: "João", texto: "Gelo derretendo é um fenômeno químico?", resposta: "Não, é físico: a água muda de estado, mas continua sendo a mesma substância." }
+];
+
+/* =====================================================================
+   FUNCIONAMENTO — não é preciso editar daqui para baixo
+   ===================================================================== */
+const $ = (id) => document.getElementById(id);
+
+// Cria um elemento. Usa textContent, então o que o aluno digita nunca vira código.
+function criar(tag, classe, texto) {
+  const e = document.createElement(tag);
+  if (classe) e.className = classe;
+  if (texto !== undefined) e.textContent = texto;
+  return e;
+}
+
+const indice = [];   // itens que a busca consegue encontrar
+function indexar(secao, titulo, texto, elemento) {
+  indice.push({ secao, titulo, texto: titulo + " " + texto, elemento });
+}
+
+document.title = `${DISCIPLINA} - ${SLOGAN}`;
+$("logo").textContent = DISCIPLINA;
+$("slogan").textContent = SLOGAN;
+
+/* ---- Aulas ---- */
+AULAS.forEach((m) => {
+  $("lista-aulas").append(criar("h3", "", m.modulo));
+  m.itens.forEach((a) => {
+    const c = criar("article", "cartao");
+    c.append(criar("h4", "", a.titulo), criar("p", "suave", a.resumo));
+    if (a.video) {
+      const f = criar("iframe", "video");
+      f.src = a.video; f.title = a.titulo; f.allowFullscreen = true;
+      c.append(f);
+    } else {
+      c.append(criar("div", "video", "▶ O vídeo da aula aparecerá aqui"));
+    }
+    if (a.pdf) {
+      const l = criar("a", "botao", "Baixar PDF");
+      l.href = a.pdf; l.download = ""; l.target = "_blank"; l.rel = "noopener";
+      c.append(l);
+    } else {
+      const b = criar("button", "botao", "Baixar PDF");
+      b.onclick = () => { b.textContent = "PDF ainda não disponível"; };
+      c.append(b);
+    }
+    $("lista-aulas").append(c);
+    indexar("aulas", a.titulo, a.resumo + " " + m.modulo, c);
+  });
+});
+
+/* ---- Exercícios ---- */
+let acertos = 0, respondidas = 0;
+function placar() { $("placar").textContent = `Acertos: ${acertos} de ${respondidas} respondidas.`; }
+EXERCICIOS.forEach((q, n) => {
+  const c = criar("article", "cartao");
+  const retorno = criar("p", "feedback");
+  retorno.setAttribute("aria-live", "polite");
+  let feito = false;
+  c.append(criar("h4", "", `${n + 1}. ${q.pergunta}`));
+  const botoes = q.opcoes.map((op, i) => {
+    const b = criar("button", "opcao", op);
+    b.onclick = () => {
+      if (feito) return;
+      feito = true; respondidas++;
+      const certo = i === q.correta;
+      if (certo) acertos++; else b.classList.add("errada");
+      botoes[q.correta].classList.add("certa");
+      retorno.textContent = (certo ? "✔ Você acertou! " : "✘ Não foi dessa vez. ") + q.explicacao;
+      retorno.style.color = certo ? "var(--verde)" : "var(--vermelho)";
+      placar();
+      const novo = criar("button", "botao", "Tentar novamente");
+      novo.onclick = () => {
+        feito = false; respondidas--; if (certo) acertos--;
+        botoes.forEach((x) => x.classList.remove("certa", "errada"));
+        retorno.textContent = ""; novo.remove(); placar();
+      };
+      c.append(novo);
+    };
+    c.append(b);
+    return b;
+  });
+  c.append(retorno);
+  $("lista-exercicios").append(c);
+  indexar("exercicios", q.pergunta, q.opcoes.join(" "), c);
+});
+placar();
+
+/* ---- Tarefas ---- */
+const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
+[...TAREFAS].sort((a, b) => a.entrega.localeCompare(b.entrega)).forEach((t) => {
+  const data = new Date(t.entrega + "T00:00:00");
+  const dias = Math.round((data - hoje) / 86400000);
+  const prazo = dias < 0 ? "Prazo encerrado" : dias === 0 ? "Entrega hoje" : dias === 1 ? "Falta 1 dia" : `Faltam ${dias} dias`;
+  const c = criar("article", "cartao");
+  c.append(
+    criar("h4", "", t.titulo),
+    criar("p", "suave", `Entrega: ${data.toLocaleDateString("pt-BR")} · ${prazo}`),
+    criar("p", "", t.instrucoes)
+  );
+  $("lista-tarefas").append(c);
+  indexar("tarefas", t.titulo, t.instrucoes, c);
+});
+
+/* ---- Fórum ---- */
+const CHAVE = "portal-quimica-duvidas";
+let novas = [];
+try {
+  const salvas = JSON.parse(localStorage.getItem(CHAVE));
+  if (Array.isArray(salvas)) novas = salvas;
+} catch (e) { /* navegador sem armazenamento: segue sem salvar */ }
+
+function mostrarDuvida(d, noTopo) {
+  const c = criar("article", "cartao");
+  c.append(criar("h4", "", d.nome), criar("p", "", d.texto));
+  if (d.resposta) {
+    const r = criar("div", "resposta");
+    r.append(criar("strong", "", "Prof. Alexandre: "), document.createTextNode(d.resposta));
+    c.append(r);
+  } else {
+    c.append(criar("p", "suave", "Aguardando resposta do professor."));
+  }
+  $("lista-forum")[noTopo ? "prepend" : "append"](c);
+  indexar("forum", d.texto, d.nome + " " + (d.resposta || ""), c);
+}
+DUVIDAS.forEach((d) => mostrarDuvida(d, false));
+novas.forEach((d) => mostrarDuvida(d, true));
+
+$("form-duvida").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const d = { nome: $("nome").value.trim(), texto: $("duvida").value.trim(), resposta: "" };
+  if (!d.nome || !d.texto) return;
+  novas.push(d);
+  try { localStorage.setItem(CHAVE, JSON.stringify(novas)); } catch (e) {}
+  mostrarDuvida(d, true);
+  $("duvida").value = "";
+});
+
+/* ---- Busca (ignora acentos e maiúsculas) ---- */
+const limpar = (s) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const NOMES = { aulas: "Aula", exercicios: "Exercício", tarefas: "Tarefa", forum: "Fórum" };
+
+$("busca").addEventListener("input", () => {
+  const termo = limpar($("busca").value.trim());
+  const area = $("resultados");
+  area.textContent = "";
+  if (!termo) return;
+  const achados = indice.filter((i) => limpar(i.texto).includes(termo)).slice(0, 8);
+  if (!achados.length) { area.append(criar("p", "suave", "Nada encontrado.")); return; }
+  achados.forEach((i) => {
+    const b = criar("button", "", `${NOMES[i.secao]}: ${i.titulo}`);
+    b.onclick = () => {
+      location.hash = i.secao;
+      setTimeout(() => {
+        i.elemento.scrollIntoView({ block: "center" });
+        i.elemento.classList.add("destaque");
+        setTimeout(() => i.elemento.classList.remove("destaque"), 2000);
+      }, 50);
+    };
+    area.append(b);
+  });
+});
+
+/* ---- Navegação entre seções ---- */
+function navegar() {
+  let alvo = location.hash.slice(1) || "inicio";
+  if (!["inicio", "aulas", "exercicios", "tarefas", "forum"].includes(alvo)) alvo = "inicio";
+  document.querySelectorAll(".secao").forEach((s) => { s.hidden = s.id !== alvo; });
+  $("topo").hidden = alvo === "inicio";
+  document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("ativo", a.hash === "#" + alvo));
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", navegar);
+navegar();
+</script>
+</body>
+</html>
