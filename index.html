@@ -135,6 +135,11 @@ form input, form textarea { width: 100%; padding: 10px 12px; border: 1px solid v
 const DISCIPLINA = "Ensino de Química";
 const SLOGAN = "Prof. Alexandre Santos";
 
+/* PAINEL DAS AULAS (planilha Google)
+   Cole entre as aspas o link da planilha publicada na Web em formato CSV.
+   Com "" o site mostra as aulas de exemplo da lista AULAS abaixo. */
+const PLANILHA_CSV = "";
+
 /* AULAS
    video: link de incorporação, ex.: "https://www.youtube.com/embed/CODIGO_DO_VIDEO"
    pdf:   link ou nome do arquivo, ex.: "materiais/aula1.pdf"
@@ -198,31 +203,89 @@ $("logo").textContent = DISCIPLINA;
 $("slogan").textContent = SLOGAN;
 
 /* ---- Aulas ---- */
-AULAS.forEach((m) => {
-  $("lista-aulas").append(criar("h3", "", m.modulo));
-  m.itens.forEach((a) => {
-    const c = criar("article", "cartao");
-    c.append(criar("h4", "", a.titulo), criar("p", "suave", a.resumo));
-    if (a.video) {
-      const f = criar("iframe", "video");
-      f.src = a.video; f.title = a.titulo; f.allowFullscreen = true;
-      c.append(f);
-    } else {
-      c.append(criar("div", "video", "▶ O vídeo da aula aparecerá aqui"));
-    }
-    if (a.pdf) {
-      const l = criar("a", "botao", "Baixar PDF");
-      l.href = a.pdf; l.download = ""; l.target = "_blank"; l.rel = "noopener";
-      c.append(l);
-    } else {
-      const b = criar("button", "botao", "Baixar PDF");
-      b.onclick = () => { b.textContent = "PDF ainda não disponível"; };
-      c.append(b);
-    }
-    $("lista-aulas").append(c);
-    indexar("aulas", a.titulo, a.resumo + " " + m.modulo, c);
+// Transforma qualquer link comum do YouTube em link de incorporação
+function linkVideo(url) {
+  const m = String(url).match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/);
+  return m ? "https://www.youtube.com/embed/" + m[1] : "";
+}
+
+// Aceita links https ou arquivos do próprio site
+function linkSeguro(url) {
+  return url && (/^https?:\/\//i.test(url) || !/^[a-z][a-z0-9+.-]*:/i.test(url)) ? url : "";
+}
+
+// Lê o texto CSV, respeitando vírgulas e quebras de linha entre aspas
+function lerCSV(texto) {
+  const linhas = [[""]];
+  let aspas = false;
+  for (let i = 0; i < texto.length; i++) {
+    const c = texto[i], linha = linhas[linhas.length - 1];
+    if (c === '"') {
+      if (aspas && texto[i + 1] === '"') { linha[linha.length - 1] += '"'; i++; }
+      else aspas = !aspas;
+    } else if (c === "," && !aspas) linha.push("");
+    else if (c === "\n" && !aspas) linhas.push([""]);
+    else if (c !== "\r") linha[linha.length - 1] += c;
+  }
+  return linhas;
+}
+
+// Monta os módulos a partir das linhas da planilha
+function aulasDaPlanilha(texto) {
+  const [cabecalho, ...linhas] = lerCSV(texto.replace(/^\uFEFF/, ""));
+  const colunas = cabecalho.map((n) => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase());
+  if (!colunas.includes("titulo")) throw new Error("Falta a coluna titulo");
+  const modulos = new Map();
+  linhas.forEach((l) => {
+    const v = (nome) => (l[colunas.indexOf(nome)] || "").trim();
+    if (!v("titulo")) return;
+    const m = v("modulo") || "Aulas";
+    if (!modulos.has(m)) modulos.set(m, []);
+    modulos.get(m).push({ titulo: v("titulo"), resumo: v("resumo"), video: v("video"), pdf: v("pdf") });
   });
-});
+  return [...modulos].map(([modulo, itens]) => ({ modulo, itens }));
+}
+
+function mostrarAulas(modulos) {
+  $("lista-aulas").textContent = "";
+  if (!modulos.length) $("lista-aulas").append(criar("p", "suave", "Nenhuma aula publicada ainda."));
+  modulos.forEach((m) => {
+    $("lista-aulas").append(criar("h3", "", m.modulo));
+    m.itens.forEach((a) => {
+      const c = criar("article", "cartao");
+      c.append(criar("h4", "", a.titulo), criar("p", "suave", a.resumo));
+      const video = linkVideo(a.video);
+      if (video) {
+        const f = criar("iframe", "video");
+        f.src = video; f.title = a.titulo; f.allowFullscreen = true;
+        c.append(f);
+      } else {
+        c.append(criar("div", "video", "▶ O vídeo da aula aparecerá aqui"));
+      }
+      const pdf = linkSeguro(a.pdf);
+      if (pdf) {
+        const l = criar("a", "botao", "Baixar PDF");
+        l.href = pdf; l.download = ""; l.target = "_blank"; l.rel = "noopener";
+        c.append(l);
+      }
+      $("lista-aulas").append(c);
+      indexar("aulas", a.titulo, a.resumo + " " + m.modulo, c);
+    });
+  });
+}
+
+async function carregarAulas() {
+  if (!PLANILHA_CSV) { mostrarAulas(AULAS); return; }
+  $("lista-aulas").textContent = "Carregando aulas...";
+  try {
+    const r = await fetch(PLANILHA_CSV);
+    if (!r.ok) throw new Error(r.status);
+    mostrarAulas(aulasDaPlanilha(await r.text()));
+  } catch (e) {
+    console.error(e);
+    $("lista-aulas").textContent = "Não foi possível carregar as aulas. Atualize a página em alguns minutos.";
+  }
+}
 
 /* ---- Exercícios ---- */
 let acertos = 0, respondidas = 0;
@@ -335,6 +398,8 @@ $("busca").addEventListener("input", () => {
     area.append(b);
   });
 });
+
+carregarAulas();
 
 /* ---- Navegação entre seções ---- */
 function navegar() {
