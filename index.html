@@ -157,23 +157,9 @@ select { display: block; width: 100%; font: inherit; color: inherit; padding: 9p
 
   <section id="forum" class="secao" hidden>
     <h2>Fórum Tira-Dúvidas</h2>
-    <p class="subtitulo" id="subtitulo-forum">Envie sua dúvida ao professor. As perguntas respondidas aparecem aqui para ajudar toda a turma.</p>
+    <p class="subtitulo" id="subtitulo-forum">Dúvidas frequentes das aulas e exercícios respondidas pelo professor.</p>
     <div class="turmas" role="group" aria-label="Escolha sua turma"></div>
-    <form id="form-duvida" class="cartao">
-      <input id="nome" placeholder="Seu nome" aria-label="Seu nome" maxlength="60" required>
-      <select id="turma-duvida" aria-label="Sua turma" required>
-        <option value="">Selecione sua turma...</option>
-        <option value="9">9º ano</option>
-        <option value="1">1ª série</option>
-        <option value="2">2ª série</option>
-        <option value="3">3ª série</option>
-      </select>
-      <input id="assunto-duvida" placeholder="Assunto (ex.: Ligações químicas, Estequiometria...)" aria-label="Assunto da dúvida" maxlength="80">
-      <textarea id="duvida" rows="3" placeholder="Escreva sua dúvida" aria-label="Sua dúvida" maxlength="1000" required></textarea>
-      <button class="botao" id="btn-enviar-duvida" type="submit">Enviar dúvida</button>
-      <p class="suave" id="status-forum" aria-live="polite" style="margin-top:8px;"></p>
-    </form>
-    <iframe name="alvo-form-forum" id="alvo-form-forum" title="Envio de dúvida" hidden></iframe>
+    <input id="filtro-forum" type="search" placeholder="Filtrar dúvidas por assunto ou palavra-chave..." aria-label="Filtrar dúvidas no fórum" style="width:100%;padding:10px 14px;border:1px solid var(--borda);border-radius:8px;margin:8px 0 20px;background:#fff;">
     <div id="lista-forum"></div>
     <p class="suave vazio" hidden>Ainda não há dúvidas publicadas para esta turma.</p>
   </section>
@@ -248,21 +234,12 @@ const TAREFAS = [
   { turma: "3", titulo: "Hidrocarbonetos", entrega: "2026-12-17", instrucoes: "Escreva as fórmulas estruturais do propano, do but-1-eno e do etino." }
 ];
 
-/* FÓRUM TIRA-DÚVIDAS (Google Forms + Google Planilhas)
-   - PLANILHA_FORUM: link CSV publicado da aba de respostas do formulário.
-     Colunas esperadas: Carimbo de data/hora, Nome, Turma, Assunto, Dúvida, Resposta, Publicar
-     (na coluna "Publicar", escreva "sim" para exibir no site; deixe vazio ou "não" para ocultar).
-   - FORM_FORUM_ACTION: link de envio do Google Forms (termina em /formResponse).
-   - FORM_FORUM_CAMPOS: códigos entry.XXXXXX de cada campo do formulário.
+/* FÓRUM TIRA-DÚVIDAS (somente Planilha Google)
+   Cole entre as aspas o link CSV publicado da planilha de dúvidas frequentes.
+   Colunas esperadas: turma, assunto, duvida, resposta, publicar (opcional: nome)
+   (na coluna "publicar", escreva "sim" para exibir; se não criar a coluna "publicar", todas as linhas com dúvida e resposta aparecem).
    Com "" o site usa os exemplos da lista DUVIDAS abaixo. */
 const PLANILHA_FORUM = "";
-const FORM_FORUM_ACTION = "";
-const FORM_FORUM_CAMPOS = {
-  nome: "",
-  turma: "",
-  assunto: "",
-  duvida: ""
-};
 
 /* FÓRUM DE EXEMPLO — usado enquanto PLANILHA_FORUM estiver "" */
 const DUVIDAS = [
@@ -322,6 +299,7 @@ document.querySelectorAll(".turmas").forEach((barra) => {
       turma = valor;
       try { localStorage.setItem(CHAVE_TURMA, turma); } catch (e) {}
       filtrar();
+      filtrarForumTexto();
       atualizarAssuntos();
       $("busca").dispatchEvent(new Event("input"));
     };
@@ -755,119 +733,77 @@ const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
 });
 
 /* ---- Fórum ---- */
-const CHAVE = "portal-quimica-duvidas";
-let novas = [];
-try {
-  const salvas = JSON.parse(localStorage.getItem(CHAVE));
-  if (Array.isArray(salvas)) novas = salvas;
-} catch (e) { /* navegador sem armazenamento: segue sem salvar */ }
-
-// Sincroniza o seletor de turma do formulário caso o aluno já tenha filtrado uma turma no portal
-if (turma && $("turma-duvida")) $("turma-duvida").value = turma;
-
-function mostrarDuvida(d, noTopo) {
+function mostrarDuvida(d) {
   const c = criar("article", "cartao");
-  const cabecalho = d.assunto ? `${d.nome} · ${d.assunto}` : d.nome;
-  c.append(criar("h4", "", cabecalho), criar("p", "", d.texto));
+  const titulo = d.assunto ? `${d.assunto} — ${d.texto}` : d.texto;
+  c.append(criar("h4", "", titulo));
+  if (d.nome) {
+    c.append(criar("p", "suave", `Pergunta de ${d.nome}`));
+  }
   if (d.resposta) {
     const r = criar("div", "resposta");
     r.append(criar("strong", "", "Prof. Alexandre: "), document.createTextNode(d.resposta));
     c.append(r);
-  } else {
-    c.append(criar("p", "suave", "Enviada ao professor · Aguardando resposta e publicação."));
   }
   marcarTurma(c, d.turma || "");
-  $("lista-forum")[noTopo ? "prepend" : "append"](c);
-  indexar("forum", d.texto, d.nome + " " + (d.assunto || "") + " " + (d.resposta || ""), c);
+  c.dataset.buscaForum = limpar([d.assunto, d.texto, d.resposta, d.nome].filter(Boolean).join(" "));
+  $("lista-forum").append(c);
+  indexar("forum", d.texto, (d.assunto || "") + " " + (d.resposta || "") + " " + (d.nome || ""), c);
 }
 
 function duvidasDaPlanilha(texto) {
-  return tabela(texto).filter((l) => {
-    const pub = limpar(l.publicar || "");
+  const linhas = tabela(texto);
+  const temColunaPublicar = linhas.some((l) => "publicar" in l && l.publicar !== "");
+  return linhas.filter((l) => {
     const textoDuvida = l.duvida || l.pergunta || l.texto || "";
-    // Exige texto preenchido e coluna "publicar" marcada como "sim" (ou "s")
-    return textoDuvida && (pub === "sim" || pub === "s");
+    if (!textoDuvida) return false;
+    if (temColunaPublicar) {
+      const pub = limpar(l.publicar || "");
+      return pub === "sim" || pub === "s";
+    }
+    return Boolean(l.resposta);
   }).map((l) => ({
-    nome: l.nome || "Aluno(a)",
+    nome: l.nome || "",
     turma: l.turma || "",
     assunto: l.assunto || "",
     texto: l.duvida || l.pergunta || l.texto || "",
     resposta: l.resposta || ""
-  })).reverse(); // mais recentes primeiro
+  }));
 }
+
+function filtrarForumTexto() {
+  const termo = limpar($("filtro-forum").value.trim());
+  const cartoes = [...$("lista-forum").querySelectorAll("[data-turma]")];
+  cartoes.forEach((c) => {
+    const okTurma = daTurma(c);
+    const okTexto = !termo || (c.dataset.buscaForum || "").includes(termo);
+    c.hidden = !(okTurma && okTexto);
+  });
+  $("forum").querySelector(".vazio").hidden = !cartoes.length || cartoes.some((c) => !c.hidden);
+}
+
+$("filtro-forum").addEventListener("input", filtrarForumTexto);
 
 async function carregarForum() {
   $("lista-forum").textContent = "";
   if (!PLANILHA_FORUM) {
-    $("subtitulo-forum").textContent = "Modo de demonstração: configure PLANILHA_FORUM e FORM_FORUM_ACTION para receber dúvidas reais.";
-    DUVIDAS.forEach((d) => mostrarDuvida(d, false));
-    novas.forEach((d) => mostrarDuvida(d, true));
+    DUVIDAS.forEach((d) => mostrarDuvida(d));
     filtrar();
+    filtrarForumTexto();
     return;
   }
   $("lista-forum").textContent = "Carregando dúvidas...";
   try {
     const publicadas = duvidasDaPlanilha(await baixarCSV(PLANILHA_FORUM));
     $("lista-forum").textContent = "";
-    publicadas.forEach((d) => mostrarDuvida(d, false));
-    // Mantém visíveis apenas neste navegador as dúvidas recém-enviadas que ainda não foram publicadas na planilha
-    novas.filter((n) => !publicadas.some((p) => limpar(p.texto) === limpar(n.texto)))
-         .forEach((d) => mostrarDuvida(d, true));
+    publicadas.forEach((d) => mostrarDuvida(d));
     filtrar();
+    filtrarForumTexto();
   } catch (e) {
     console.error(e);
     $("lista-forum").textContent = "Não foi possível carregar o fórum. Atualize a página em alguns minutos.";
   }
 }
-
-function enviarParaGoogleForms(d) {
-  if (!FORM_FORUM_ACTION || !FORM_FORUM_CAMPOS.duvida) return false;
-  const formTemp = document.createElement("form");
-  formTemp.action = FORM_FORUM_ACTION;
-  formTemp.method = "POST";
-  formTemp.target = "alvo-form-forum";
-  formTemp.hidden = true;
-  const mapa = [
-    [FORM_FORUM_CAMPOS.nome, d.nome],
-    [FORM_FORUM_CAMPOS.turma, TURMAS[d.turma] || d.turma],
-    [FORM_FORUM_CAMPOS.assunto, d.assunto],
-    [FORM_FORUM_CAMPOS.duvida, d.texto]
-  ];
-  mapa.forEach(([entry, valor]) => {
-    if (!entry) return;
-    const inp = document.createElement("input");
-    inp.type = "hidden";
-    inp.name = entry;
-    inp.value = valor || "";
-    formTemp.append(inp);
-  });
-  document.body.append(formTemp);
-  formTemp.submit();
-  setTimeout(() => formTemp.remove(), 1500);
-  return true;
-}
-
-$("form-duvida").addEventListener("submit", (ev) => {
-  ev.preventDefault();
-  const d = {
-    nome: $("nome").value.trim(),
-    turma: $("turma-duvida").value,
-    assunto: $("assunto-duvida").value.trim(),
-    texto: $("duvida").value.trim(),
-    resposta: ""
-  };
-  if (!d.nome || !d.texto) return;
-  const enviadoOnline = enviarParaGoogleForms(d);
-  novas.push(d);
-  try { localStorage.setItem(CHAVE, JSON.stringify(novas)); } catch (e) {}
-  mostrarDuvida(d, true);
-  filtrar();
-  $("duvida").value = "";
-  $("assunto-duvida").value = "";
-  $("status-forum").textContent = enviadoOnline
-    ? "✔ Dúvida enviada ao professor! Ela ficará visível para toda a turma assim que for respondida e publicada."
-    : "✔ Dúvida registrada localmente (modo demonstração).";
-});
 
 /* ---- Busca (ignora acentos e maiúsculas) ---- */
 const limpar = (s) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
