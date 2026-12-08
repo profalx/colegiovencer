@@ -73,6 +73,8 @@ form input, form textarea { width: 100%; padding: 10px 12px; border: 1px solid v
 .turmas button[aria-pressed="true"] { background: var(--azul); border-color: var(--azul); color: #fff; }
 .etiqueta { display: inline-block; background: #E8F0FE; color: var(--azul-escuro); border-radius: 12px; padding: 1px 10px; font-size: .78rem; font-weight: 600; margin-bottom: 6px; }
 
+select { display: block; width: 100%; font: inherit; color: inherit; padding: 9px 10px; border: 1px solid var(--borda); border-radius: 8px; background: #fff; margin: 4px 0 12px; }
+
 @media (max-width: 560px) { .atalhos { grid-template-columns: 1fr 1fr; } }
 </style>
 </head>
@@ -113,10 +115,24 @@ form input, form textarea { width: 100%; padding: 10px 12px; border: 1px solid v
 
   <section id="exercicios" class="secao" hidden>
     <h2>Exercícios</h2>
-    <p class="subtitulo">Clique em uma alternativa para ver se acertou. <strong id="placar"></strong></p>
+    <p class="subtitulo">Escolha o assunto e gere uma lista com questões sorteadas.</p>
     <div class="turmas" role="group" aria-label="Escolha sua turma"></div>
+    <div class="cartao" id="gerador">
+      <label for="assunto">Assunto</label>
+      <select id="assunto"></select>
+      <label for="quantidade">Número de questões</label>
+      <select id="quantidade">
+        <option value="5">5</option>
+        <option value="10" selected>10</option>
+        <option value="20">20</option>
+        <option value="0">Todas</option>
+      </select>
+      <button class="botao" id="gerar" type="button">Gerar lista</button>
+      <p class="suave" id="aviso" aria-live="polite"></p>
+    </div>
+    <p><strong id="placar"></strong></p>
     <div id="lista-exercicios"></div>
-    <p class="suave vazio" hidden>Ainda não há conteúdo para esta turma.</p>
+    <p class="suave vazio" hidden></p>
   </section>
 
   <section id="tarefas" class="secao" hidden>
@@ -174,19 +190,25 @@ const AULAS = [
   ]}
 ];
 
+/* BANCO DE QUESTÕES (Google Forms + planilha)
+   Cole aqui o link CSV da aba "assuntos" da planilha de exercícios.
+   Essa aba tem as colunas: turma, assunto, link
+   Com "" o site usa as questões de exemplo da lista EXERCICIOS abaixo. */
+const PLANILHA_EXERCICIOS = "";
+
 /* EXERCÍCIOS
    correta: posição da resposta certa, contando a partir de 0
    (0 = primeira opção, 1 = segunda...) */
 const EXERCICIOS = [
-  { turma: "9", pergunta: "Qual é a fórmula química da água?", opcoes: ["CO₂", "H₂O", "O₂"], correta: 1,
+  { turma: "9", assunto: "Substâncias e fórmulas", pergunta: "Qual é a fórmula química da água?", opcoes: ["CO₂", "H₂O", "O₂"], correta: 1,
     explicacao: "A molécula de água tem 2 átomos de hidrogênio e 1 de oxigênio." },
-  { turma: "1", pergunta: "O número atômico de um elemento indica a quantidade de:", opcoes: ["prótons", "nêutrons", "prótons mais nêutrons"], correta: 0,
+  { turma: "1", assunto: "Átomos", pergunta: "O número atômico de um elemento indica a quantidade de:", opcoes: ["prótons", "nêutrons", "prótons mais nêutrons"], correta: 0,
     explicacao: "O número atômico (Z) é o número de prótons. A soma de prótons e nêutrons é o número de massa." },
-  { turma: "1", pergunta: "Que tipo de ligação ocorre no cloreto de sódio (NaCl)?", opcoes: ["Covalente", "Metálica", "Iônica"], correta: 2,
+  { turma: "1", assunto: "Ligações químicas", pergunta: "Que tipo de ligação ocorre no cloreto de sódio (NaCl)?", opcoes: ["Covalente", "Metálica", "Iônica"], correta: 2,
     explicacao: "O sódio transfere um elétron ao cloro, formando íons que se atraem." },
-  { turma: "2", pergunta: "Em uma reação exotérmica, o sistema:", opcoes: ["absorve calor", "libera calor", "não troca calor"], correta: 1,
+  { turma: "2", assunto: "Termoquímica", pergunta: "Em uma reação exotérmica, o sistema:", opcoes: ["absorve calor", "libera calor", "não troca calor"], correta: 1,
     explicacao: "Reações exotérmicas liberam calor para o ambiente, como na combustão." },
-  { turma: "3", pergunta: "A qual função orgânica pertence o etanol?", opcoes: ["Álcool", "Cetona", "Ácido carboxílico"], correta: 0,
+  { turma: "3", assunto: "Funções orgânicas", pergunta: "A qual função orgânica pertence o etanol?", opcoes: ["Álcool", "Cetona", "Ácido carboxílico"], correta: 0,
     explicacao: "O etanol tem uma hidroxila (OH) ligada a um carbono saturado." }
 ];
 
@@ -257,6 +279,7 @@ document.querySelectorAll(".turmas").forEach((barra) => {
       turma = valor;
       try { localStorage.setItem(CHAVE_TURMA, turma); } catch (e) {}
       filtrar();
+      atualizarAssuntos();
       $("busca").dispatchEvent(new Event("input"));
     };
     barra.append(b);
@@ -343,19 +366,23 @@ function mostrarAulas(modulos) {
   filtrar();
 }
 
+// Baixa uma planilha publicada e devolve o texto CSV
+async function baixarCSV(link) {
+  const endereco = new URL(link);
+  if (endereco.pathname.endsWith("/pubhtml")) {
+    endereco.pathname = endereco.pathname.replace(/pubhtml$/, "pub");
+    endereco.searchParams.set("output", "csv");
+  }
+  const r = await fetch(endereco);
+  if (!r.ok) throw new Error(r.status);
+  return r.text();
+}
+
 async function carregarAulas() {
   if (!PLANILHA_CSV) { mostrarAulas(AULAS); return; }
   $("lista-aulas").textContent = "Carregando aulas...";
   try {
-    // se o link colado for o da "página da Web" (pubhtml), pede o CSV
-    const endereco = new URL(PLANILHA_CSV);
-    if (endereco.pathname.endsWith("/pubhtml")) {
-      endereco.pathname = endereco.pathname.replace(/pubhtml$/, "pub");
-      endereco.searchParams.set("output", "csv");
-    }
-    const r = await fetch(endereco);
-    if (!r.ok) throw new Error(r.status);
-    mostrarAulas(aulasDaPlanilha(await r.text()));
+mostrarAulas(aulasDaPlanilha(await baixarCSV(PLANILHA_CSV)));
   } catch (e) {
     console.error(e);
     $("lista-aulas").textContent = "Não foi possível carregar as aulas. Atualize a página em alguns minutos.";
@@ -363,16 +390,47 @@ async function carregarAulas() {
 }
 
 /* ---- Exercícios ---- */
-let acertos = 0, respondidas = 0;
-function placar() { $("placar").textContent = `Acertos: ${acertos} de ${respondidas} respondidas.`; }
-EXERCICIOS.forEach((q, n) => {
+let acertos = 0, respondidas = 0, total = 0;
+function placar() { $("placar").textContent = total ? `Acertos: ${acertos}. Respondidas: ${respondidas} de ${total}.` : ""; }
+
+// Transforma a planilha em uma lista de objetos, uma por linha
+function tabela(texto) {
+  const [cabecalho, ...linhas] = lerCSV(texto.replace(/^\uFEFF/, ""));
+  const nomes = cabecalho.map((n) => n.normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase());
+  return linhas.map((l) => Object.fromEntries(nomes.map((n, i) => [n, (l[i] || "").trim()])));
+}
+
+// Respostas do formulário -> questões. Linhas incompletas são ignoradas.
+function questoesDaPlanilha(texto) {
+  return tabela(texto).map((l) => {
+    const letras = ["a", "b", "c", "d", "e"].filter((x) => l["alternativa " + x]);
+    return {
+      pergunta: l.enunciado,
+      opcoes: letras.map((x) => l["alternativa " + x]),
+      correta: letras.indexOf((l.correta || "").toLowerCase()),
+      explicacao: l.explicacao || ""
+    };
+  }).filter((q) => q.pergunta && q.opcoes.length > 1 && q.correta >= 0);
+}
+
+// Sorteio sem repetição (embaralhamento de Fisher-Yates)
+function sortear(lista, quantas) {
+  const copia = [...lista];
+  for (let i = copia.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copia[i], copia[j]] = [copia[j], copia[i]];
+  }
+  return quantas ? copia.slice(0, quantas) : copia;
+}
+
+function cartaoQuestao(q, numero) {
   const c = criar("article", "cartao");
   const retorno = criar("p", "feedback");
   retorno.setAttribute("aria-live", "polite");
   let feito = false;
-  c.append(criar("h4", "", q.pergunta));
+  c.append(criar("h4", "", `${numero}. ${q.pergunta}`));
   const botoes = q.opcoes.map((op, i) => {
-    const b = criar("button", "opcao", op);
+    const b = criar("button", "opcao", `${"ABCDE"[i]}) ${op}`);
     b.onclick = () => {
       if (feito) return;
       feito = true; respondidas++;
@@ -382,23 +440,91 @@ EXERCICIOS.forEach((q, n) => {
       retorno.textContent = (certo ? "✔ Você acertou! " : "✘ Não foi dessa vez. ") + q.explicacao;
       retorno.style.color = certo ? "var(--verde)" : "var(--vermelho)";
       placar();
-      const novo = criar("button", "botao", "Tentar novamente");
-      novo.onclick = () => {
-        feito = false; respondidas--; if (certo) acertos--;
-        botoes.forEach((x) => x.classList.remove("certa", "errada"));
-        retorno.textContent = ""; novo.remove(); placar();
-      };
-      c.append(novo);
     };
     c.append(b);
     return b;
   });
   c.append(retorno);
-  marcarTurma(c, q.turma);
-  $("lista-exercicios").append(c);
-  indexar("exercicios", q.pergunta, q.opcoes.join(" "), c);
-});
-placar();
+  return c;
+}
+
+let assuntos = [];   // { turma, assunto, link } ou { turma, assunto, questoes }
+let pedido = 0;      // descarta respostas antigas se o aluno trocar de assunto
+
+function limparLista() {
+  pedido++;
+  acertos = respondidas = total = 0;
+  $("lista-exercicios").textContent = "";
+  $("aviso").textContent = "";
+  placar();
+}
+
+// Preenche o menu suspenso conforme a turma escolhida
+function atualizarAssuntos() {
+  limparLista();
+  $("assunto").textContent = "";
+  assuntos.forEach((a, n) => {
+    const lista = chaves(a.turma);
+    if (!daTurma({ dataset: { turma: lista.join(" ") } })) return;
+    const nomes = !turma && lista.length ? ` (${lista.map((k) => TURMAS[k]).join(", ")})` : "";
+    const o = criar("option", "", a.assunto + nomes);
+    o.value = n;
+    $("assunto").append(o);
+  });
+  $("gerar").disabled = !$("assunto").options.length;
+  if ($("gerar").disabled) $("aviso").textContent = "Ainda não há assuntos para esta turma.";
+}
+
+async function gerarLista() {
+  const a = assuntos[$("assunto").value];
+  if (!a) return;
+  limparLista();
+  const meu = pedido;
+  $("aviso").textContent = "Sorteando questões...";
+  try {
+    const banco = a.questoes || questoesDaPlanilha(await baixarCSV(a.link));
+    if (meu !== pedido) return;
+    const escolhidas = sortear(banco, Number($("quantidade").value));
+    total = escolhidas.length;
+    escolhidas.forEach((q, i) => $("lista-exercicios").append(cartaoQuestao(q, i + 1)));
+    $("aviso").textContent = total
+      ? `Lista com ${total} de ${banco.length} questões disponíveis. Clique novamente para sortear outra.`
+      : "Este assunto ainda não tem questões.";
+    placar();
+  } catch (e) {
+    console.error(e);
+    if (meu === pedido) $("aviso").textContent = "Não foi possível carregar as questões. Tente em alguns minutos.";
+  }
+}
+
+async function carregarAssuntos() {
+  try {
+    if (PLANILHA_EXERCICIOS) {
+      assuntos = tabela(await baixarCSV(PLANILHA_EXERCICIOS)).filter((l) => l.assunto && l.link);
+    } else {
+      const grupos = new Map();
+      EXERCICIOS.forEach((q) => {
+        const id = q.turma + "|" + q.assunto;
+        if (!grupos.has(id)) grupos.set(id, { turma: q.turma, assunto: q.assunto || "Geral", questoes: [] });
+        grupos.get(id).questoes.push(q);
+      });
+      assuntos = [...grupos.values()];
+    }
+    atualizarAssuntos();
+    assuntos.forEach((a, n) => indice.push({
+      secao: "exercicios", titulo: a.assunto, texto: a.assunto,
+      elemento: { dataset: { turma: chaves(a.turma).join(" ") } },
+      abrir: () => { $("assunto").value = n; limparLista(); }
+    }));
+  } catch (e) {
+    console.error(e);
+    $("gerar").disabled = true;
+    $("aviso").textContent = "Não foi possível carregar os assuntos. Atualize a página em alguns minutos.";
+  }
+}
+
+$("gerar").onclick = gerarLista;
+$("assunto").onchange = limparLista;
 
 /* ---- Tarefas ---- */
 const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
@@ -466,6 +592,7 @@ $("busca").addEventListener("input", () => {
     const b = criar("button", "", `${NOMES[i.secao]}: ${i.titulo}`);
     b.onclick = () => {
       location.hash = i.secao;
+      if (i.abrir) { i.abrir(); return; }
       setTimeout(() => {
         i.elemento.scrollIntoView({ block: "center" });
         i.elemento.classList.add("destaque");
@@ -477,6 +604,7 @@ $("busca").addEventListener("input", () => {
 });
 
 carregarAulas();
+carregarAssuntos();
 filtrar();
 
 /* ---- Navegação entre seções ---- */
