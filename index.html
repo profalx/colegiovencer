@@ -202,6 +202,9 @@ const AULAS = [
   ]}
 ];
 
+/* DICA: as alternativas são embaralhadas. Na explicação, cite o conteúdo
+   ("o ácido do estômago é o HCℓ") em vez da letra ("alternativa B"). */
+
 /* BANCO DE QUESTÕES (Google Forms + planilha)
    Cole aqui o link CSV da aba "assuntos" da planilha de exercícios.
    Essa aba tem as colunas: turma, assunto, link
@@ -444,9 +447,16 @@ function embaralharOpcoes(q) {
     .filter((item) => String(item.texto || "").trim() !== "");
   // Não embaralha se alguma alternativa fizer referência explícita a outra letra (ex.: "apenas A e B", "todas as anteriores")
   const temRefLetra = itens.some((it) =>
-    /\b(alternativas?|itens?|afirma[çc][õo]es|op[çc][õo]es)\s+[a-e]\b|\b(todas|nenhuma)\s+as\s+anteriores\b/i.test(it.texto)
+    // "todas/nenhuma ... anteriores, alternativas, opções" ou "anteriores"
+    /\b(todas|nenhuma)\b.*\b(alternativas?|op[çc][õo]es)|\banteriores\b/i.test(it.texto) ||
+    // "alternativa A", "letras B", "itens c"
+    /\b(alternativas?|letras?|itens|item|op[çc][õo]es)\s+[a-e]\b/i.test(it.texto) ||
+    // "A e B", "B ou D" (somente letras maiúsculas)
+    /\b[A-E]\s+(e|ou)\s+[A-E]\b/.test(it.texto)
   );
-  const lista = temRefLetra ? itens : sortear(itens, 0);
+  // A explicação cita uma letra ("alternativa B", "letra C")? Então mantém a ordem.
+  const explicacaoCitaLetra = /\b([Aa]lternativas?|[Ll]etras?|[Oo]pç(ão|ões)|[Ii]te(m|ns))\s+[A-E](?![\wÀ-ÿ])/.test(q.explicacao || "");
+  const lista = temRefLetra || explicacaoCitaLetra ? itens : sortear(itens, 0);
   return {
     opcoes: lista.map((it) => it.texto),
     correta: lista.findIndex((it) => it.correta)
@@ -582,11 +592,9 @@ function atualizarAssuntos() {
   placeholder.value = "";
   $("assunto").append(placeholder);
 
-  let primeiroIdx = null;
   assuntos.forEach((a, n) => {
     const lista = chaves(a.turma);
     if (!daTurma({ dataset: { turma: lista.join(" ") } })) return;
-    if (primeiroIdx === null) primeiroIdx = n;
     const nomes = !turma && lista.length ? ` (${lista.map((k) => TURMAS[k]).join(", ")})` : "";
     const labelCompleto = a.assunto + nomes;
     const o = criar("option", "", labelCompleto);
@@ -595,11 +603,9 @@ function atualizarAssuntos() {
     $("assunto").append(o);
   });
 
-  if (primeiroIdx !== null) {
-    escolhidosIndices = [primeiroIdx]; // já inicia com o primeiro assunto selecionado
-  } else {
-    $("aviso").textContent = "Ainda não há assuntos para esta turma.";
-  }
+  $("aviso").textContent = $("assunto").options.length > 1
+    ? "Escolha um ou mais assuntos no menu para gerar a lista."
+    : "Ainda não há assuntos para esta turma.";
   renderizarChipsAssuntos();
 }
 
