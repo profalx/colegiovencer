@@ -157,13 +157,25 @@ select { display: block; width: 100%; font: inherit; color: inherit; padding: 9p
 
   <section id="forum" class="secao" hidden>
     <h2>Fórum Tira-Dúvidas</h2>
-    <p class="subtitulo">Versão de demonstração: sua pergunta fica salva apenas neste navegador.</p>
+    <p class="subtitulo" id="subtitulo-forum">Envie sua dúvida ao professor. As perguntas respondidas aparecem aqui para ajudar toda a turma.</p>
+    <div class="turmas" role="group" aria-label="Escolha sua turma"></div>
     <form id="form-duvida" class="cartao">
       <input id="nome" placeholder="Seu nome" aria-label="Seu nome" maxlength="60" required>
+      <select id="turma-duvida" aria-label="Sua turma" required>
+        <option value="">Selecione sua turma...</option>
+        <option value="9">9º ano</option>
+        <option value="1">1ª série</option>
+        <option value="2">2ª série</option>
+        <option value="3">3ª série</option>
+      </select>
+      <input id="assunto-duvida" placeholder="Assunto (ex.: Ligações químicas, Estequiometria...)" aria-label="Assunto da dúvida" maxlength="80">
       <textarea id="duvida" rows="3" placeholder="Escreva sua dúvida" aria-label="Sua dúvida" maxlength="1000" required></textarea>
-      <button class="botao" type="submit">Publicar pergunta</button>
+      <button class="botao" id="btn-enviar-duvida" type="submit">Enviar dúvida</button>
+      <p class="suave" id="status-forum" aria-live="polite" style="margin-top:8px;"></p>
     </form>
+    <iframe name="alvo-form-forum" id="alvo-form-forum" title="Envio de dúvida" hidden></iframe>
     <div id="lista-forum"></div>
+    <p class="suave vazio" hidden>Ainda não há dúvidas publicadas para esta turma.</p>
   </section>
 </main>
 
@@ -236,7 +248,23 @@ const TAREFAS = [
   { turma: "3", titulo: "Hidrocarbonetos", entrega: "2026-12-17", instrucoes: "Escreva as fórmulas estruturais do propano, do but-1-eno e do etino." }
 ];
 
-/* FÓRUM — escreva a resposta do professor em "resposta" ("" = sem resposta) */
+/* FÓRUM TIRA-DÚVIDAS (Google Forms + Google Planilhas)
+   - PLANILHA_FORUM: link CSV publicado da aba de respostas do formulário.
+     Colunas esperadas: Carimbo de data/hora, Nome, Turma, Assunto, Dúvida, Resposta, Publicar
+     (na coluna "Publicar", escreva "sim" para exibir no site; deixe vazio ou "não" para ocultar).
+   - FORM_FORUM_ACTION: link de envio do Google Forms (termina em /formResponse).
+   - FORM_FORUM_CAMPOS: códigos entry.XXXXXX de cada campo do formulário.
+   Com "" o site usa os exemplos da lista DUVIDAS abaixo. */
+const PLANILHA_FORUM = "";
+const FORM_FORUM_ACTION = "";
+const FORM_FORUM_CAMPOS = {
+  nome: "",
+  turma: "",
+  assunto: "",
+  duvida: ""
+};
+
+/* FÓRUM DE EXEMPLO — usado enquanto PLANILHA_FORUM estiver "" */
 const DUVIDAS = [
   { nome: "Mariana", texto: "Qual a diferença entre átomo e molécula?", resposta: "O átomo é a unidade que caracteriza um elemento. A molécula é um conjunto de átomos unidos por ligações covalentes, como H₂O." },
   { nome: "João", texto: "Gelo derretendo é um fenômeno químico?", resposta: "Não, é físico: a água muda de estado, mas continua sendo a mesma substância." }
@@ -279,7 +307,7 @@ function marcarTurma(cartao, valor) {
 function filtrar() {
   document.querySelectorAll("[data-turma]").forEach((el) => { el.hidden = !daTurma(el); });
   document.querySelectorAll(".modulo").forEach((m) => { m.hidden = !m.querySelector("[data-turma]:not([hidden])"); });
-  ["aulas", "exercicios", "tarefas"].forEach((id) => {
+  ["aulas", "exercicios", "tarefas", "forum"].forEach((id) => {
     const cartoes = $(id).querySelectorAll("[data-turma]");
     $(id).querySelector(".vazio").hidden = !cartoes.length || [...cartoes].some((c) => !c.hidden);
   });
@@ -734,30 +762,111 @@ try {
   if (Array.isArray(salvas)) novas = salvas;
 } catch (e) { /* navegador sem armazenamento: segue sem salvar */ }
 
+// Sincroniza o seletor de turma do formulário caso o aluno já tenha filtrado uma turma no portal
+if (turma && $("turma-duvida")) $("turma-duvida").value = turma;
+
 function mostrarDuvida(d, noTopo) {
   const c = criar("article", "cartao");
-  c.append(criar("h4", "", d.nome), criar("p", "", d.texto));
+  const cabecalho = d.assunto ? `${d.nome} · ${d.assunto}` : d.nome;
+  c.append(criar("h4", "", cabecalho), criar("p", "", d.texto));
   if (d.resposta) {
     const r = criar("div", "resposta");
     r.append(criar("strong", "", "Prof. Alexandre: "), document.createTextNode(d.resposta));
     c.append(r);
   } else {
-    c.append(criar("p", "suave", "Aguardando resposta do professor."));
+    c.append(criar("p", "suave", "Enviada ao professor · Aguardando resposta e publicação."));
   }
+  marcarTurma(c, d.turma || "");
   $("lista-forum")[noTopo ? "prepend" : "append"](c);
-  indexar("forum", d.texto, d.nome + " " + (d.resposta || ""), c);
+  indexar("forum", d.texto, d.nome + " " + (d.assunto || "") + " " + (d.resposta || ""), c);
 }
-DUVIDAS.forEach((d) => mostrarDuvida(d, false));
-novas.forEach((d) => mostrarDuvida(d, true));
+
+function duvidasDaPlanilha(texto) {
+  return tabela(texto).filter((l) => {
+    const pub = limpar(l.publicar || "");
+    const textoDuvida = l.duvida || l.pergunta || l.texto || "";
+    // Exige texto preenchido e coluna "publicar" marcada como "sim" (ou "s")
+    return textoDuvida && (pub === "sim" || pub === "s");
+  }).map((l) => ({
+    nome: l.nome || "Aluno(a)",
+    turma: l.turma || "",
+    assunto: l.assunto || "",
+    texto: l.duvida || l.pergunta || l.texto || "",
+    resposta: l.resposta || ""
+  })).reverse(); // mais recentes primeiro
+}
+
+async function carregarForum() {
+  $("lista-forum").textContent = "";
+  if (!PLANILHA_FORUM) {
+    $("subtitulo-forum").textContent = "Modo de demonstração: configure PLANILHA_FORUM e FORM_FORUM_ACTION para receber dúvidas reais.";
+    DUVIDAS.forEach((d) => mostrarDuvida(d, false));
+    novas.forEach((d) => mostrarDuvida(d, true));
+    filtrar();
+    return;
+  }
+  $("lista-forum").textContent = "Carregando dúvidas...";
+  try {
+    const publicadas = duvidasDaPlanilha(await baixarCSV(PLANILHA_FORUM));
+    $("lista-forum").textContent = "";
+    publicadas.forEach((d) => mostrarDuvida(d, false));
+    // Mantém visíveis apenas neste navegador as dúvidas recém-enviadas que ainda não foram publicadas na planilha
+    novas.filter((n) => !publicadas.some((p) => limpar(p.texto) === limpar(n.texto)))
+         .forEach((d) => mostrarDuvida(d, true));
+    filtrar();
+  } catch (e) {
+    console.error(e);
+    $("lista-forum").textContent = "Não foi possível carregar o fórum. Atualize a página em alguns minutos.";
+  }
+}
+
+function enviarParaGoogleForms(d) {
+  if (!FORM_FORUM_ACTION || !FORM_FORUM_CAMPOS.duvida) return false;
+  const formTemp = document.createElement("form");
+  formTemp.action = FORM_FORUM_ACTION;
+  formTemp.method = "POST";
+  formTemp.target = "alvo-form-forum";
+  formTemp.hidden = true;
+  const mapa = [
+    [FORM_FORUM_CAMPOS.nome, d.nome],
+    [FORM_FORUM_CAMPOS.turma, TURMAS[d.turma] || d.turma],
+    [FORM_FORUM_CAMPOS.assunto, d.assunto],
+    [FORM_FORUM_CAMPOS.duvida, d.texto]
+  ];
+  mapa.forEach(([entry, valor]) => {
+    if (!entry) return;
+    const inp = document.createElement("input");
+    inp.type = "hidden";
+    inp.name = entry;
+    inp.value = valor || "";
+    formTemp.append(inp);
+  });
+  document.body.append(formTemp);
+  formTemp.submit();
+  setTimeout(() => formTemp.remove(), 1500);
+  return true;
+}
 
 $("form-duvida").addEventListener("submit", (ev) => {
   ev.preventDefault();
-  const d = { nome: $("nome").value.trim(), texto: $("duvida").value.trim(), resposta: "" };
+  const d = {
+    nome: $("nome").value.trim(),
+    turma: $("turma-duvida").value,
+    assunto: $("assunto-duvida").value.trim(),
+    texto: $("duvida").value.trim(),
+    resposta: ""
+  };
   if (!d.nome || !d.texto) return;
+  const enviadoOnline = enviarParaGoogleForms(d);
   novas.push(d);
   try { localStorage.setItem(CHAVE, JSON.stringify(novas)); } catch (e) {}
   mostrarDuvida(d, true);
+  filtrar();
   $("duvida").value = "";
+  $("assunto-duvida").value = "";
+  $("status-forum").textContent = enviadoOnline
+    ? "✔ Dúvida enviada ao professor! Ela ficará visível para toda a turma assim que for respondida e publicada."
+    : "✔ Dúvida registrada localmente (modo demonstração).";
 });
 
 /* ---- Busca (ignora acentos e maiúsculas) ---- */
@@ -788,6 +897,7 @@ $("busca").addEventListener("input", () => {
 
 carregarAulas();
 carregarAssuntos();
+carregarForum();
 filtrar();
 
 /* ---- Navegação entre seções ---- */
