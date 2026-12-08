@@ -75,6 +75,8 @@ form input, form textarea { width: 100%; padding: 10px 12px; border: 1px solid v
 
 select { display: block; width: 100%; font: inherit; color: inherit; padding: 9px 10px; border: 1px solid var(--borda); border-radius: 8px; background: #fff; margin: 4px 0 12px; }
 
+.figura { display: block; max-width: 100%; height: auto; margin: 12px auto; border-radius: 8px; background: #fff; }
+
 @media (max-width: 560px) { .atalhos { grid-template-columns: 1fr 1fr; } }
 </style>
 </head>
@@ -406,6 +408,7 @@ function questoesDaPlanilha(texto) {
     const letras = ["a", "b", "c", "d", "e"].filter((x) => l["alternativa " + x]);
     return {
       pergunta: l.enunciado,
+      imagem: l.imagem || "",   // nome do arquivo enviado ao GitHub
       opcoes: letras.map((x) => l["alternativa " + x]),
       correta: letras.indexOf((l.correta || "").toLowerCase()),
       explicacao: l.explicacao || ""
@@ -429,6 +432,11 @@ function cartaoQuestao(q, numero) {
   retorno.setAttribute("aria-live", "polite");
   let feito = false;
   c.append(criar("h4", "", `${numero}. ${q.pergunta}`));
+  if (linkSeguro(q.imagem)) {
+    const img = criar("img", "figura");
+    img.src = q.imagem; img.alt = "Imagem da questão " + numero;
+    c.append(img);
+  }
   const botoes = q.opcoes.map((op, i) => {
     const b = criar("button", "opcao", `${"ABCDE"[i]}) ${op}`);
     b.onclick = () => {
