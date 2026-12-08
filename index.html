@@ -77,6 +77,13 @@ select { display: block; width: 100%; font: inherit; color: inherit; padding: 9p
 
 .figura { display: block; max-width: 100%; height: auto; margin: 12px auto; border-radius: 8px; background: #fff; }
 
+.assuntos-selecionados { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 12px; }
+.chip-assunto { display: inline-flex; align-items: center; gap: 6px; background: #E8F0FE; color: var(--azul-escuro); border: 1px solid #D2E3FC; border-radius: 16px; padding: 3px 10px; font-size: .85rem; font-weight: 500; }
+.chip-assunto button { background: none; border: 0; color: var(--azul-escuro); cursor: pointer; font-weight: 700; line-height: 1; padding: 0 2px; border-radius: 50%; }
+.chip-assunto button:hover { background: rgba(13, 71, 161, .12); }
+.limpar-assuntos { background: none; border: 0; color: var(--texto-suave); cursor: pointer; font-size: .82rem; text-decoration: underline; padding: 2px 6px; }
+.limpar-assuntos:hover { color: var(--vermelho); }
+
 @media (max-width: 560px) { .atalhos { grid-template-columns: 1fr 1fr; } }
 </style>
 </head>
@@ -120,8 +127,9 @@ select { display: block; width: 100%; font: inherit; color: inherit; padding: 9p
     <p class="subtitulo">Escolha o assunto e gere uma lista com questões sorteadas.</p>
     <div class="turmas" role="group" aria-label="Escolha sua turma"></div>
     <div class="cartao" id="gerador">
-      <label for="assunto">Assunto</label>
+      <label for="assunto">Assunto (selecione um ou mais)</label>
       <select id="assunto"></select>
+      <div id="assuntos-escolhidos" class="assuntos-selecionados" aria-live="polite" hidden></div>
       <label for="quantidade">Número de questões</label>
       <select id="quantidade">
         <option value="5">5</option>
@@ -403,10 +411,11 @@ function tabela(texto) {
 }
 
 // Respostas do formulário -> questões. Linhas incompletas são ignoradas.
-function questoesDaPlanilha(texto) {
+function questoesDaPlanilha(texto, nomeAssunto = "") {
   return tabela(texto).map((l) => {
     const letras = ["a", "b", "c", "d", "e"].filter((x) => l["alternativa " + x]);
     return {
+      assunto: nomeAssunto,
       pergunta: l.enunciado,
       imagem: l.imagem || "",   // nome do arquivo enviado ao GitHub
       opcoes: letras.map((x) => l["alternativa " + x]),
@@ -442,12 +451,15 @@ function embaralharOpcoes(q) {
   };
 }
 
-function cartaoQuestao(q, numero) {
+function cartaoQuestao(q, numero, mostrarAssunto = false) {
   const c = criar("article", "cartao");
   const retorno = criar("p", "feedback");
   retorno.setAttribute("aria-live", "polite");
   let feito = false;
   const { opcoes, correta } = embaralharOpcoes(q);
+  if (mostrarAssunto && q.assunto) {
+    c.append(criar("span", "etiqueta", q.assunto));
+  }
   c.append(criar("h4", "", `${numero}. ${q.pergunta}`));
   if (linkSeguro(q.imagem)) {
     const img = criar("img", "figura");
@@ -484,37 +496,148 @@ function limparLista() {
   placar();
 }
 
+let escolhidosIndices = [];   // guarda os índices dos assuntos selecionados no menu suspenso
+
+function renderizarChipsAssuntos() {
+  const box = $("assuntos-escolhidos");
+  box.textContent = "";
+  const disponiveis = $("assunto").options.length > 1; // além da opção placeholder
+  $("gerar").disabled = !disponiveis || !escolhidosIndices.length;
+
+  // Atualiza rótulos do menu suspenso para indicar quais já foram adicionados
+  [...$("assunto").options].forEach((opt) => {
+    if (opt.value === "") return;
+    const idx = Number(opt.value);
+    const jaTem = escolhidosIndices.includes(idx);
+    opt.textContent = (jaTem ? "✓ " : "") + opt.dataset.label;
+  });
+
+  if (!escolhidosIndices.length) {
+    box.hidden = true;
+    return;
+  }
+  box.hidden = false;
+  escolhidosIndices.forEach((idx) => {
+    const a = assuntos[idx];
+    if (!a) return;
+    const chip = criar("span", "chip-assunto");
+    const btnRemover = criar("button", "", "×");
+    btnRemover.type = "button";
+    btnRemover.title = `Remover ${a.assunto}`;
+    btnRemover.setAttribute("aria-label", `Remover ${a.assunto}`);
+    btnRemover.onclick = () => {
+      escolhidosIndices = escolhidosIndices.filter((i) => i !== idx);
+      limparLista();
+      renderizarChipsAssuntos();
+    };
+    chip.append(document.createTextNode(a.assunto), btnRemover);
+    box.append(chip);
+  });
+
+  if (escolhidosIndices.length > 1) {
+    const btnLimpar = criar("button", "limpar-assuntos", "Limpar todos");
+    btnLimpar.type = "button";
+    btnLimpar.onclick = () => {
+      escolhidosIndices = [];
+      limparLista();
+      renderizarChipsAssuntos();
+    };
+    box.append(btnLimpar);
+  }
+}
+
 // Preenche o menu suspenso conforme a turma escolhida
 function atualizarAssuntos() {
   limparLista();
+  escolhidosIndices = [];
   $("assunto").textContent = "";
+
+  const placeholder = criar("option", "", "Escolha um assunto para adicionar...");
+  placeholder.value = "";
+  $("assunto").append(placeholder);
+
+  let primeiroIdx = null;
   assuntos.forEach((a, n) => {
     const lista = chaves(a.turma);
     if (!daTurma({ dataset: { turma: lista.join(" ") } })) return;
+    if (primeiroIdx === null) primeiroIdx = n;
     const nomes = !turma && lista.length ? ` (${lista.map((k) => TURMAS[k]).join(", ")})` : "";
-    const o = criar("option", "", a.assunto + nomes);
+    const labelCompleto = a.assunto + nomes;
+    const o = criar("option", "", labelCompleto);
     o.value = n;
+    o.dataset.label = labelCompleto;
     $("assunto").append(o);
   });
-  $("gerar").disabled = !$("assunto").options.length;
-  if ($("gerar").disabled) $("aviso").textContent = "Ainda não há assuntos para esta turma.";
+
+  if (primeiroIdx !== null) {
+    escolhidosIndices = [primeiroIdx]; // já inicia com o primeiro assunto selecionado
+  } else {
+    $("aviso").textContent = "Ainda não há assuntos para esta turma.";
+  }
+  renderizarChipsAssuntos();
 }
 
+$("assunto").onchange = () => {
+  const val = $("assunto").value;
+  if (val === "") return;
+  const idx = Number(val);
+  if (!escolhidosIndices.includes(idx)) {
+    escolhidosIndices.push(idx);
+    limparLista();
+    renderizarChipsAssuntos();
+  }
+  // Volta o select para a posição inicial para permitir escolher outro assunto logo em seguida
+  $("assunto").value = "";
+};
+
 async function gerarLista() {
-  const a = assuntos[$("assunto").value];
-  if (!a) return;
+  const selecionados = escolhidosIndices.map((idx) => assuntos[idx]).filter(Boolean);
+  if (!selecionados.length) {
+    $("aviso").textContent = "Escolha pelo menos um assunto no menu acima.";
+    return;
+  }
   limparLista();
   const meu = pedido;
-  $("aviso").textContent = "Sorteando questões...";
+  $("aviso").textContent = selecionados.length > 1
+    ? `Sorteando questões de ${selecionados.length} assuntos...`
+    : "Sorteando questões...";
   try {
-    const banco = a.questoes || questoesDaPlanilha(await baixarCSV(a.link));
+    // Carrega em paralelo todos os assuntos escolhidos (usando cache em memória se já baixados)
+    const listas = await Promise.all(selecionados.map(async (a) => {
+      if (!a.questoes) {
+        a.questoes = questoesDaPlanilha(await baixarCSV(a.link), a.assunto);
+      } else {
+        a.questoes.forEach((q) => { if (!q.assunto) q.assunto = a.assunto; });
+      }
+      return a.questoes;
+    }));
     if (meu !== pedido) return;
-    const escolhidas = sortear(banco, Number($("quantidade").value));
+
+    const qtdDesejada = Number($("quantidade").value);
+    const misturaMista = selecionados.length > 1;
+    let bancoTotal = [];
+    listas.forEach((l) => { bancoTotal = bancoTotal.concat(l); });
+
+    let escolhidas = [];
+    if (!qtdDesejada) {
+      escolhidas = sortear(bancoTotal, 0);
+    } else {
+      const pools = listas.map((l) => sortear(l, 0));
+      while (escolhidas.length < qtdDesejada && pools.some((p) => p.length > 0)) {
+        for (const p of sortear(pools, 0)) {
+          if (p.length > 0 && escolhidas.length < qtdDesejada) {
+            escolhidas.push(p.pop());
+          }
+        }
+      }
+      escolhidas = sortear(escolhidas, 0);
+    }
+
     total = escolhidas.length;
-    escolhidas.forEach((q, i) => $("lista-exercicios").append(cartaoQuestao(q, i + 1)));
+    escolhidas.forEach((q, i) => $("lista-exercicios").append(cartaoQuestao(q, i + 1, misturaMista)));
     $("aviso").textContent = total
-      ? `Lista com ${total} de ${banco.length} questões disponíveis. Clique novamente para sortear outra.`
-      : "Este assunto ainda não tem questões.";
+      ? `Lista com ${total} de ${bancoTotal.length} questões disponíveis (${selecionados.length} ${selecionados.length === 1 ? "assunto" : "assuntos"}). Clique novamente para sortear outra.`
+      : "Os assuntos escolhidos ainda não têm questões.";
     placar();
   } catch (e) {
     console.error(e);
@@ -539,7 +662,11 @@ async function carregarAssuntos() {
     assuntos.forEach((a, n) => indice.push({
       secao: "exercicios", titulo: a.assunto, texto: a.assunto,
       elemento: { dataset: { turma: chaves(a.turma).join(" ") } },
-      abrir: () => { $("assunto").value = n; limparLista(); }
+      abrir: () => {
+        escolhidosIndices = [n];
+        limparLista();
+        renderizarChipsAssuntos();
+      }
     }));
   } catch (e) {
     console.error(e);
@@ -549,7 +676,6 @@ async function carregarAssuntos() {
 }
 
 $("gerar").onclick = gerarLista;
-$("assunto").onchange = limparLista;
 
 /* ---- Tarefas ---- */
 const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
