@@ -464,15 +464,14 @@ function cartaoQuestao(q, numero, mostrarAssunto = false) {
   }
   const titulo = criar("h4");
   const textoCompleto = `${numero}. ${q.pergunta}`;
-  // Se houver itens com marcador "• " (com ou sem quebra de linha), monta uma lista estruturada
-  if (/\s•\s|^•\s/m.test(textoCompleto)) {
-    const partes = textoCompleto.split(/\s*•\s+/);
+  // Detecta listas com "•" (mesmo se o Google Sheets/CSV tiver achatado as quebras de linha)
+  if (/•/.test(textoCompleto)) {
+    const partes = textoCompleto.split(/\s*•\s*/);
     const intro = partes.shift().trim();
     const ultimoBruto = partes[partes.length - 1] || "";
-    // Separa a pergunta final após o último item da lista (ex.: "Então, K₃ é igual a...", "Dentre as afirmativas...", "É correto afirmar...")
     let fechamento = "";
     const mFim = ultimoBruto.match(/\n+([^\n]+)$/) ||
-      ultimoBruto.match(/\s+((?:Então|Assinale|Marque|Indique|Dentre|Sobre|Com base|A respeito|Qual|Quais|Calcule|Determine|Pode-se|É correto|Estão corretas)[\s,:\-].*)$/);
+      ultimoBruto.match(/\s+((?:Então|Assinale|Marque|Indique|Dentre|Sobre|Com base|A respeito|Qual|Quais|Calcule|Determine|Pode-se|Podemos|É correto|Estão corretas|Sabendo que)[\s,:\-].*)$/);
     if (mFim) {
       partes[partes.length - 1] = ultimoBruto.slice(0, mFim.index).trim();
       fechamento = mFim[1].trim();
