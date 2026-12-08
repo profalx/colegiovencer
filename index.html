@@ -138,7 +138,7 @@ const SLOGAN = "Prof. Alexandre Santos";
 /* PAINEL DAS AULAS (planilha Google)
    Cole entre as aspas o link da planilha publicada na Web em formato CSV.
    Com "" o site mostra as aulas de exemplo da lista AULAS abaixo. */
-const PLANILHA_CSV = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQ-4lF2LAX8hZqu-EaADuvvNoPv9NjmPAcQpFrKZFHnSFOc8TQU55oKGBLotKBLD9XS6aRCC0Jf7gcL/pubhtml";
+const PLANILHA_CSV = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQ-4lF2LAX8hZqu-EaADuvvNoPv9NjmPAcQpFrKZFHnSFOc8TQU55oKGBLotKBLD9XS6aRCC0Jf7gcL/pub?output=csv";
 
 /* AULAS
    video: link de incorporação, ex.: "https://www.youtube.com/embed/CODIGO_DO_VIDEO"
@@ -278,7 +278,13 @@ async function carregarAulas() {
   if (!PLANILHA_CSV) { mostrarAulas(AULAS); return; }
   $("lista-aulas").textContent = "Carregando aulas...";
   try {
-    const r = await fetch(PLANILHA_CSV);
+    // se o link colado for o da "página da Web" (pubhtml), pede o CSV
+    const endereco = new URL(PLANILHA_CSV);
+    if (endereco.pathname.endsWith("/pubhtml")) {
+      endereco.pathname = endereco.pathname.replace(/pubhtml$/, "pub");
+      endereco.searchParams.set("output", "csv");
+    }
+    const r = await fetch(endereco);
     if (!r.ok) throw new Error(r.status);
     mostrarAulas(aulasDaPlanilha(await r.text()));
   } catch (e) {
