@@ -67,6 +67,12 @@ h3 { margin: 28px 0 12px; font-size: 1.05rem; }
 form input, form textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 8px; margin-top: 8px; background: #fff; }
 .resposta { border-left: 3px solid var(--azul); background: #fff; padding: 10px 14px; margin-top: 12px; border-radius: 0 8px 8px 0; }
 
+.turmas { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 20px; }
+.secao:not(#inicio) .turmas { justify-content: flex-start; margin: 0 0 8px; }
+.turmas button { background: #fff; border: 1px solid var(--borda); border-radius: 20px; padding: 6px 14px; cursor: pointer; font-size: .9rem; }
+.turmas button[aria-pressed="true"] { background: var(--azul); border-color: var(--azul); color: #fff; }
+.etiqueta { display: inline-block; background: #E8F0FE; color: var(--azul-escuro); border-radius: 12px; padding: 1px 10px; font-size: .78rem; font-weight: 600; margin-bottom: 6px; }
+
 @media (max-width: 560px) { .atalhos { grid-template-columns: 1fr 1fr; } }
 </style>
 </head>
@@ -86,6 +92,7 @@ form input, form textarea { width: 100%; padding: 10px 12px; border: 1px solid v
   <section id="inicio" class="secao">
     <h1 id="logo"></h1>
     <p class="suave" id="slogan"></p>
+    <div class="turmas" role="group" aria-label="Escolha sua turma"></div>
     <input id="busca" type="search" placeholder="Buscar aulas, exercícios ou dúvidas..." aria-label="Buscar no portal">
     <div id="resultados" aria-live="polite"></div>
     <div class="atalhos">
@@ -99,19 +106,25 @@ form input, form textarea { width: 100%; padding: 10px 12px; border: 1px solid v
   <section id="aulas" class="secao" hidden>
     <h2>Aulas</h2>
     <p class="subtitulo">Conteúdo organizado por módulos.</p>
+    <div class="turmas" role="group" aria-label="Escolha sua turma"></div>
     <div id="lista-aulas"></div>
+    <p class="suave vazio" hidden>Ainda não há conteúdo para esta turma.</p>
   </section>
 
   <section id="exercicios" class="secao" hidden>
     <h2>Exercícios</h2>
     <p class="subtitulo">Clique em uma alternativa para ver se acertou. <strong id="placar"></strong></p>
+    <div class="turmas" role="group" aria-label="Escolha sua turma"></div>
     <div id="lista-exercicios"></div>
+    <p class="suave vazio" hidden>Ainda não há conteúdo para esta turma.</p>
   </section>
 
   <section id="tarefas" class="secao" hidden>
     <h2>Tarefas de Casa</h2>
     <p class="subtitulo">Ordenadas pela data de entrega.</p>
+    <div class="turmas" role="group" aria-label="Escolha sua turma"></div>
     <div id="lista-tarefas"></div>
+    <p class="suave vazio" hidden>Ainda não há conteúdo para esta turma.</p>
   </section>
 
   <section id="forum" class="secao" hidden>
@@ -135,6 +148,12 @@ form input, form textarea { width: 100%; padding: 10px 12px; border: 1px solid v
 const DISCIPLINA = "Ensino de Química";
 const SLOGAN = "Prof. Alexandre Santos";
 
+/* TURMAS
+   Em cada exercício e tarefa, e na coluna "turma" da planilha, use:
+   "9" = 9º ano, "1" = 1ª série, "2" = 2ª série, "3" = 3ª série.
+   Para mais de uma turma: "1, 2". Deixe "" para mostrar a todas. */
+const TURMAS = { "9": "9º ano", "1": "1ª série", "2": "2ª série", "3": "3ª série" };
+
 /* PAINEL DAS AULAS (planilha Google)
    Cole entre as aspas o link da planilha publicada na Web em formato CSV.
    Com "" o site mostra as aulas de exemplo da lista AULAS abaixo. */
@@ -146,12 +165,12 @@ const PLANILHA_CSV = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQ-4lF2LAX
    Deixe "" enquanto não tiver o link. */
 const AULAS = [
   { modulo: "Módulo 1 — Matéria e átomos", itens: [
-    { titulo: "Matéria e suas transformações", resumo: "Substâncias, misturas, fenômenos físicos e químicos.", video: "", pdf: "" },
-    { titulo: "Modelos atômicos", resumo: "Dalton, Thomson, Rutherford e Bohr.", video: "", pdf: "" }
+    { turma: "9", titulo: "Matéria e suas transformações", resumo: "Substâncias, misturas, fenômenos físicos e químicos.", video: "", pdf: "" },
+    { turma: "9", titulo: "Modelos atômicos", resumo: "Dalton, Thomson, Rutherford e Bohr.", video: "", pdf: "" }
   ]},
   { modulo: "Módulo 2 — Tabela periódica e ligações", itens: [
-    { titulo: "Tabela periódica", resumo: "Grupos, períodos e propriedades periódicas.", video: "", pdf: "" },
-    { titulo: "Ligações químicas", resumo: "Ligações iônica, covalente e metálica.", video: "", pdf: "" }
+    { turma: "1", titulo: "Tabela periódica", resumo: "Grupos, períodos e propriedades periódicas.", video: "", pdf: "" },
+    { turma: "1", titulo: "Ligações químicas", resumo: "Ligações iônica, covalente e metálica.", video: "", pdf: "" }
   ]}
 ];
 
@@ -159,19 +178,25 @@ const AULAS = [
    correta: posição da resposta certa, contando a partir de 0
    (0 = primeira opção, 1 = segunda...) */
 const EXERCICIOS = [
-  { pergunta: "Qual é a fórmula química da água?", opcoes: ["CO₂", "H₂O", "O₂"], correta: 1,
+  { turma: "9", pergunta: "Qual é a fórmula química da água?", opcoes: ["CO₂", "H₂O", "O₂"], correta: 1,
     explicacao: "A molécula de água tem 2 átomos de hidrogênio e 1 de oxigênio." },
-  { pergunta: "O número atômico de um elemento indica a quantidade de:", opcoes: ["prótons", "nêutrons", "prótons mais nêutrons"], correta: 0,
+  { turma: "1", pergunta: "O número atômico de um elemento indica a quantidade de:", opcoes: ["prótons", "nêutrons", "prótons mais nêutrons"], correta: 0,
     explicacao: "O número atômico (Z) é o número de prótons. A soma de prótons e nêutrons é o número de massa." },
-  { pergunta: "Que tipo de ligação ocorre no cloreto de sódio (NaCl)?", opcoes: ["Covalente", "Metálica", "Iônica"], correta: 2,
-    explicacao: "O sódio transfere um elétron ao cloro, formando íons que se atraem." }
+  { turma: "1", pergunta: "Que tipo de ligação ocorre no cloreto de sódio (NaCl)?", opcoes: ["Covalente", "Metálica", "Iônica"], correta: 2,
+    explicacao: "O sódio transfere um elétron ao cloro, formando íons que se atraem." },
+  { turma: "2", pergunta: "Em uma reação exotérmica, o sistema:", opcoes: ["absorve calor", "libera calor", "não troca calor"], correta: 1,
+    explicacao: "Reações exotérmicas liberam calor para o ambiente, como na combustão." },
+  { turma: "3", pergunta: "A qual função orgânica pertence o etanol?", opcoes: ["Álcool", "Cetona", "Ácido carboxílico"], correta: 0,
+    explicacao: "O etanol tem uma hidroxila (OH) ligada a um carbono saturado." }
 ];
 
 /* TAREFAS — data no formato AAAA-MM-DD */
 const TAREFAS = [
-  { titulo: "Misturas no dia a dia", entrega: "2026-12-11", instrucoes: "Liste 5 misturas encontradas em casa e classifique cada uma como homogênea ou heterogênea." },
-  { titulo: "Distribuição eletrônica", entrega: "2026-12-15", instrucoes: "Faça a distribuição eletrônica do sódio (Z = 11), do cloro (Z = 17) e do cálcio (Z = 20)." },
-  { titulo: "Resumo: modelos atômicos", entrega: "2026-12-18", instrucoes: "Monte um quadro comparando os modelos de Dalton, Thomson, Rutherford e Bohr." }
+  { turma: "9", titulo: "Misturas no dia a dia", entrega: "2026-12-11", instrucoes: "Liste 5 misturas encontradas em casa e classifique cada uma como homogênea ou heterogênea." },
+  { turma: "1", titulo: "Distribuição eletrônica", entrega: "2026-12-15", instrucoes: "Faça a distribuição eletrônica do sódio (Z = 11), do cloro (Z = 17) e do cálcio (Z = 20)." },
+  { turma: "9", titulo: "Resumo: modelos atômicos", entrega: "2026-12-18", instrucoes: "Monte um quadro comparando os modelos de Dalton, Thomson, Rutherford e Bohr." },
+  { turma: "2", titulo: "Concentração de soluções", entrega: "2026-12-16", instrucoes: "Calcule a concentração em g/L de uma solução com 20 g de NaCl em 500 mL de solução. Mostre os cálculos." },
+  { turma: "3", titulo: "Hidrocarbonetos", entrega: "2026-12-17", instrucoes: "Escreva as fórmulas estruturais do propano, do but-1-eno e do etino." }
 ];
 
 /* FÓRUM — escreva a resposta do professor em "resposta" ("" = sem resposta) */
@@ -197,6 +222,46 @@ const indice = [];   // itens que a busca consegue encontrar
 function indexar(secao, titulo, texto, elemento) {
   indice.push({ secao, titulo, texto: titulo + " " + texto, elemento });
 }
+
+/* ---- Turmas ---- */
+// Converte "1ª série", "9" ou "1, 2" em uma lista: ["1"], ["9"], ["1","2"]
+const chaves = (valor) => String(valor || "").match(/[9123]/g) || [];
+const CHAVE_TURMA = "portal-turma";
+let turma = new URLSearchParams(location.search).get("turma");   // ex.: ?turma=1
+try { if (turma === null) turma = localStorage.getItem(CHAVE_TURMA); } catch (e) {}
+if (!TURMAS[turma]) turma = "";
+
+const daTurma = (el) => !turma || !el.dataset.turma || el.dataset.turma.split(" ").includes(turma);
+
+function marcarTurma(cartao, valor) {
+  const lista = chaves(valor);
+  cartao.dataset.turma = lista.join(" ");
+  cartao.prepend(criar("span", "etiqueta", lista.length ? lista.map((k) => TURMAS[k]).join(" · ") : "Todas as turmas"));
+}
+
+function filtrar() {
+  document.querySelectorAll("[data-turma]").forEach((el) => { el.hidden = !daTurma(el); });
+  document.querySelectorAll(".modulo").forEach((m) => { m.hidden = !m.querySelector("[data-turma]:not([hidden])"); });
+  ["aulas", "exercicios", "tarefas"].forEach((id) => {
+    const cartoes = $(id).querySelectorAll("[data-turma]");
+    $(id).querySelector(".vazio").hidden = !cartoes.length || [...cartoes].some((c) => !c.hidden);
+  });
+  document.querySelectorAll(".turmas button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.valor === turma));
+}
+
+document.querySelectorAll(".turmas").forEach((barra) => {
+  [["", "Todas"], ...["9", "1", "2", "3"].map((k) => [k, TURMAS[k]])].forEach(([valor, nome]) => {
+    const b = criar("button", "", nome);
+    b.type = "button"; b.dataset.valor = valor;
+    b.onclick = () => {
+      turma = valor;
+      try { localStorage.setItem(CHAVE_TURMA, turma); } catch (e) {}
+      filtrar();
+      $("busca").dispatchEvent(new Event("input"));
+    };
+    barra.append(b);
+  });
+});
 
 document.title = `${DISCIPLINA} - ${SLOGAN}`;
 $("logo").textContent = DISCIPLINA;
@@ -241,7 +306,7 @@ function aulasDaPlanilha(texto) {
     if (!v("titulo")) return;
     const m = v("modulo") || "Aulas";
     if (!modulos.has(m)) modulos.set(m, []);
-    modulos.get(m).push({ titulo: v("titulo"), resumo: v("resumo"), video: v("video"), pdf: v("pdf") });
+    modulos.get(m).push({ turma: v("turma"), titulo: v("titulo"), resumo: v("resumo"), video: v("video"), pdf: v("pdf") });
   });
   return [...modulos].map(([modulo, itens]) => ({ modulo, itens }));
 }
@@ -250,7 +315,9 @@ function mostrarAulas(modulos) {
   $("lista-aulas").textContent = "";
   if (!modulos.length) $("lista-aulas").append(criar("p", "suave", "Nenhuma aula publicada ainda."));
   modulos.forEach((m) => {
-    $("lista-aulas").append(criar("h3", "", m.modulo));
+    const bloco = criar("div", "modulo");
+    bloco.append(criar("h3", "", m.modulo));
+    $("lista-aulas").append(bloco);
     m.itens.forEach((a) => {
       const c = criar("article", "cartao");
       c.append(criar("h4", "", a.titulo), criar("p", "suave", a.resumo));
@@ -268,10 +335,12 @@ function mostrarAulas(modulos) {
         l.href = pdf; l.download = ""; l.target = "_blank"; l.rel = "noopener";
         c.append(l);
       }
-      $("lista-aulas").append(c);
+      marcarTurma(c, a.turma);
+      bloco.append(c);
       indexar("aulas", a.titulo, a.resumo + " " + m.modulo, c);
     });
   });
+  filtrar();
 }
 
 async function carregarAulas() {
@@ -301,7 +370,7 @@ EXERCICIOS.forEach((q, n) => {
   const retorno = criar("p", "feedback");
   retorno.setAttribute("aria-live", "polite");
   let feito = false;
-  c.append(criar("h4", "", `${n + 1}. ${q.pergunta}`));
+  c.append(criar("h4", "", q.pergunta));
   const botoes = q.opcoes.map((op, i) => {
     const b = criar("button", "opcao", op);
     b.onclick = () => {
@@ -325,6 +394,7 @@ EXERCICIOS.forEach((q, n) => {
     return b;
   });
   c.append(retorno);
+  marcarTurma(c, q.turma);
   $("lista-exercicios").append(c);
   indexar("exercicios", q.pergunta, q.opcoes.join(" "), c);
 });
@@ -342,6 +412,7 @@ const hoje = new Date(); hoje.setHours(0, 0, 0, 0);
     criar("p", "suave", `Entrega: ${data.toLocaleDateString("pt-BR")} · ${prazo}`),
     criar("p", "", t.instrucoes)
   );
+  marcarTurma(c, t.turma);
   $("lista-tarefas").append(c);
   indexar("tarefas", t.titulo, t.instrucoes, c);
 });
@@ -389,7 +460,7 @@ $("busca").addEventListener("input", () => {
   const area = $("resultados");
   area.textContent = "";
   if (!termo) return;
-  const achados = indice.filter((i) => limpar(i.texto).includes(termo)).slice(0, 8);
+  const achados = indice.filter((i) => daTurma(i.elemento) && limpar(i.texto).includes(termo)).slice(0, 8);
   if (!achados.length) { area.append(criar("p", "suave", "Nada encontrado.")); return; }
   achados.forEach((i) => {
     const b = criar("button", "", `${NOMES[i.secao]}: ${i.titulo}`);
@@ -406,6 +477,7 @@ $("busca").addEventListener("input", () => {
 });
 
 carregarAulas();
+filtrar();
 
 /* ---- Navegação entre seções ---- */
 function navegar() {
