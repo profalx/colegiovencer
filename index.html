@@ -106,6 +106,7 @@ form .alt input[type="text"] { margin-top: 0; flex: 1; }
 
 /* ========= EDITOR DE FÓRMULAS ESTRUTURAIS ========= */
 #mol-svg { width: 100%; height: auto; background: #fff; border: 1px solid var(--borda); border-radius: 8px; touch-action: none; cursor: crosshair; }
+.mol-questao { display: block; margin: 10px auto; max-width: 340px; width: 100%; height: auto; }
 .mol-ferramentas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; }
 .mol-ferramentas button { background: #fff; border: 1px solid var(--borda); border-radius: 16px; padding: 5px 12px; cursor: pointer; font-size: .88rem; }
 .mol-ferramentas button:hover { border-color: var(--azul); }
@@ -260,7 +261,7 @@ form .alt input[type="text"] { margin-top: 0; flex: 1; }
         </form>
         <div id="editor-estrutural" class="cartao" hidden style="margin-top:16px;">
           <h3 style="margin:0 0 4px;">Editor de fórmulas estruturais</h3>
-          <p class="suave">Monte a estrutura da questão: escolha <strong>Átomo</strong>, clique no quadro para colocar o primeiro átomo e clique de novo em outro lugar para ligar o próximo a ele. Com <strong>Ligação</strong>, clique em dois átomos para ligá-los (clique numa ligação para mudar simples → dupla → tripla). Com <strong>Selecionar</strong>, arraste um átomo para mover. Depois baixe a imagem, suba no GitHub e escreva o nome do arquivo no campo <strong>Imagem</strong> da questão.</p>
+          <p class="suave">Monte a estrutura da questão: escolha <strong>Átomo</strong>, clique no quadro para colocar o primeiro átomo e clique de novo em outro lugar para ligar o próximo a ele. Com <strong>Ligação</strong>, clique em dois átomos para ligá-los (clique numa ligação para mudar simples → dupla → tripla). Com <strong>Selecionar</strong>, arraste um átomo para mover. Depois clique em <strong>Inserir no enunciado</strong> para colocar a estrutura direto na questão, sem precisar subir arquivo nenhum. Se preferir, também dá para baixar a imagem e usar o campo <strong>Imagem</strong>.</p>
           <div class="mol-ferramentas" role="toolbar" aria-label="Ferramentas do editor">
             <button type="button" data-mol-ferramenta="selecionar">Selecionar</button>
             <button type="button" data-mol-ferramenta="atomo" aria-pressed="true">Átomo</button>
@@ -298,6 +299,8 @@ form .alt input[type="text"] { margin-top: 0; flex: 1; }
           <div style="margin-top:12px; display:flex; flex-wrap:wrap; gap:8px;">
             <button class="botao sec" id="mol-desfazer" type="button">Desfazer</button>
             <button class="botao sec" id="mol-limpar" type="button">Limpar tudo</button>
+            <button class="botao" id="mol-inserir-enunciado" type="button">Inserir no enunciado</button>
+            <button class="botao sec" id="mol-carregar-enunciado" type="button">Carregar do enunciado</button>
             <button class="botao" id="mol-baixar-svg" type="button">Baixar SVG</button>
             <button class="botao sec" id="mol-baixar-png" type="button">Baixar PNG</button>
             <button class="botao sec" id="mol-fechar" type="button">Fechar editor</button>
@@ -433,16 +436,25 @@ function appendTextoComQuebras(frag, texto) {
 }
 function fragmentoFormatado(texto) {
   const frag = document.createDocumentFragment();
-  const re = /\*\*([^*]+)\*\*|__([^_]+)__|\*([^*]+)\*/g;
-  let ultimo = 0, m;
-  while ((m = re.exec(texto || "")) !== null) {
-    appendTextoComQuebras(frag, texto.slice(ultimo, m.index));
-    const el = document.createElement(m[1] ? "strong" : m[2] ? "u" : "em");
-    appendTextoComQuebras(el, m[1] || m[2] || m[3]);
-    frag.append(el);
-    ultimo = m.index + m[0].length;
-  }
-  appendTextoComQuebras(frag, (texto || "").slice(ultimo));
+  // Trechos [mol]...[/mol] viram o desenho da estrutura; o resto segue
+  // com a formatacao de texto (**negrito**, *italico*, __sublinhado__).
+  String(texto || "").split(/(\[mol\][\s\S]*?\[\/mol\])/g).forEach((parte) => {
+    const mMol = parte.match(/^\[mol\]([\s\S]*?)\[\/mol\]$/);
+    if (mMol) {
+      const svg = molSvgFromString(mMol[1]);
+      if (svg) { frag.append(svg); return; }
+    }
+    const re = /\*\*([^*]+)\*\*|__([^_]+)__|\*([^*]+)\*/g;
+    let ultimo = 0, m;
+    while ((m = re.exec(parte)) !== null) {
+      appendTextoComQuebras(frag, parte.slice(ultimo, m.index));
+      const el = document.createElement(m[1] ? "strong" : m[2] ? "u" : "em");
+      appendTextoComQuebras(el, m[1] || m[2] || m[3]);
+      frag.append(el);
+      ultimo = m.index + m[0].length;
+    }
+    appendTextoComQuebras(frag, parte.slice(ultimo));
+  });
   return frag;
 }
 
@@ -678,7 +690,7 @@ function cartaoQuestao(q, numero, mostrarAssunto = false, semEmbaralhar = false)
       partes[partes.length - 1] = ultimoBruto.slice(0, mFim.index).trim();
       fechamento = mFim[1].trim();
     }
-    if (intro) titulo.append(document.createTextNode(intro));
+    if (intro) titulo.append(fragmentoFormatado(intro));
     const ul = criar("ul", "enunciado-lista");
     partes.filter(Boolean).forEach((item) => {
       const li = criar("li", "");
@@ -686,7 +698,7 @@ function cartaoQuestao(q, numero, mostrarAssunto = false, semEmbaralhar = false)
       ul.append(li);
     });
     titulo.append(ul);
-    if (fechamento) titulo.append(document.createTextNode(fechamento));
+    if (fechamento) titulo.append(fragmentoFormatado(fechamento));
   } else {
     titulo.append(document.createTextNode(numero + ". "));
     titulo.append(fragmentoFormatado(q.pergunta));
@@ -1479,18 +1491,16 @@ function molLigacaoPerto(x, y) {
   });
   return melhor;
 }
-function molRender() {
-  const svg = $("mol-svg");
-  if (!svg) return;
+function molDesenhar(svg, atomos, ligacoes, selecionado, interativo = true) {
   svg.textContent = "";
-  const porId = Object.fromEntries(MOL.atomos.map((a) => [a.id, a]));
+  const porId = Object.fromEntries(atomos.map((a) => [a.id, a]));
   // Centro da molecula: a segunda linha da ligacao dupla aponta para ele,
   // ficando para dentro do anel, como no desenho do benzeno.
-  const centro = MOL.atomos.length > 2
-    ? { x: MOL.atomos.reduce((s, a) => s + a.x, 0) / MOL.atomos.length,
-        y: MOL.atomos.reduce((s, a) => s + a.y, 0) / MOL.atomos.length }
+  const centro = atomos.length > 2
+    ? { x: atomos.reduce((s, a) => s + a.x, 0) / atomos.length,
+        y: atomos.reduce((s, a) => s + a.y, 0) / atomos.length }
     : null;
-  MOL.ligacoes.forEach((l) => {
+  ligacoes.forEach((l) => {
     const a = porId[l.a], b = porId[l.b];
     if (!a || !b) return;
     const dx = b.x - a.x, dy = b.y - a.y, n = Math.hypot(dx, dy) || 1;
@@ -1515,11 +1525,11 @@ function molRender() {
       svg.append(molEl("line", { x1: a.x + px * d, y1: a.y + py * d, x2: b.x + px * d, y2: b.y + py * d, stroke: "#202124", "stroke-width": 2.5, "stroke-linecap": "round" }));
     });
   });
-  MOL.atomos.forEach((a) => {
-    const temLigacao = MOL.ligacoes.some((l) => l.a === a.id || l.b === a.id);
+  atomos.forEach((a) => {
+    const temLigacao = ligacoes.some((l) => l.a === a.id || l.b === a.id);
     const mostrar = a.rotulo !== "C" || !temLigacao;
     const g = molEl("g", {});
-    g.append(molEl("circle", { cx: a.x, cy: a.y, r: 16, fill: "transparent" }));
+    if (interativo) g.append(molEl("circle", { cx: a.x, cy: a.y, r: 16, fill: "transparent" }));
     if (mostrar) {
       const texto = molEl("text", { x: a.x, y: a.y + 5, "text-anchor": "middle", "font-size": 16, "font-weight": 600, fill: "#0D47A1" });
       texto.setAttribute("paint-order", "stroke");
@@ -1530,11 +1540,58 @@ function molRender() {
     } else {
       g.append(molEl("circle", { cx: a.x, cy: a.y, r: 2.5, fill: "#202124" }));
     }
-    if (MOL.selecionado && MOL.selecionado.tipo === "atomo" && MOL.selecionado.id === a.id) {
+    if (selecionado && selecionado.tipo === "atomo" && selecionado.id === a.id) {
       g.append(molEl("circle", { cx: a.x, cy: a.y, r: 18, fill: "none", stroke: "#1A73E8", "stroke-width": 2, "stroke-dasharray": "4 3" }));
     }
     svg.append(g);
   });
+}
+function molRender() {
+  const svg = $("mol-svg");
+  if (!svg) return;
+  molDesenhar(svg, MOL.atomos, MOL.ligacoes, MOL.selecionado, true);
+}
+/* ---- Estrutura guardada como texto no enunciado ----
+   [mol]atomos|ligacoes[/mol], ex.: C,320,180;C,368,180|0-1=1
+   (atomos: rotulo,x,y ; ligacoes: indice-indice=ordem).
+   Fica na mesma celula de texto da planilha, sem arquivo no GitHub. */
+function molSerializar() {
+  const a = MOL.atomos.map((at) => [at.rotulo, at.x, at.y].join(",")).join(";");
+  const idx = Object.fromEntries(MOL.atomos.map((at, i) => [at.id, i]));
+  const l = MOL.ligacoes.map((li) => idx[li.a] + "-" + idx[li.b] + "=" + li.ordem).join(";");
+  return a + "|" + l;
+}
+function molParse(str) {
+  try {
+    const partes = String(str || "").split("|");
+    if (!partes[0]) return null;
+    const atomos = partes[0].split(";").filter(Boolean).map((s, i) => {
+      const [rotulo, x, y] = s.split(",");
+      return { id: i + 1, rotulo: rotulo || "C", x: Number(x), y: Number(y) };
+    }).filter((a) => Number.isFinite(a.x) && Number.isFinite(a.y));
+    if (!atomos.length) return null;
+    const ligacoes = (partes[1] || "").split(";").filter(Boolean).map((s, i) => {
+      const [ab, ordem] = s.split("=");
+      const [a, b] = (ab || "").split("-").map(Number);
+      return { id: i + 1, a: a + 1, b: b + 1, ordem: Number(ordem) || 1 };
+    }).filter((l) => l.a >= 1 && l.a <= atomos.length && l.b >= 1 && l.b <= atomos.length && l.a !== l.b);
+    return { atomos, ligacoes };
+  } catch (e) { return null; }
+}
+function molSvgFromString(str) {
+  const dados = molParse(str);
+  if (!dados || !dados.atomos.length) return null;
+  const svg = document.createElementNS(MOL_NS, "svg");
+  svg.setAttribute("class", "mol-questao");
+  svg.setAttribute("role", "img");
+  svg.setAttribute("aria-label", "Fórmula estrutural");
+  const xs = dados.atomos.map((a) => a.x), ys = dados.atomos.map((a) => a.y);
+  const m = 30;
+  const x0 = Math.min(...xs) - m, y0 = Math.min(...ys) - m;
+  const w = Math.max(...xs) - Math.min(...xs) + 2 * m, h = Math.max(...ys) - Math.min(...ys) + 2 * m;
+  svg.setAttribute("viewBox", x0 + " " + y0 + " " + w + " " + h);
+  molDesenhar(svg, dados.atomos, dados.ligacoes, null, false);
+  return svg;
 }
 function molAnel(n, duplas) {
   molSalvarEstado();
@@ -1625,6 +1682,33 @@ $("bq-abrir-editor").onclick = () => {
   if (!MOL.jaAbriu && !MOL.atomos.length) { MOL.jaAbriu = true; molAnel(6, [0, 2, 4]); }
   molRender();
   painel.scrollIntoView({ block: "start" });
+};
+$("mol-inserir-enunciado").onclick = () => {
+  if (!MOL.atomos.length) { alert("Desenhe uma estrutura primeiro."); return; }
+  const campo = $("bq-enunciado");
+  const marcador = "[mol]" + molSerializar() + "[/mol]";
+  if (/\[mol\][\s\S]*?\[\/mol\]/.test(campo.value)) {
+    campo.value = campo.value.replace(/\[mol\][\s\S]*?\[\/mol\]/, marcador);
+  } else {
+    const ini = campo.selectionStart ?? campo.value.length;
+    const fim = campo.selectionEnd ?? campo.value.length;
+    const antes = campo.value.slice(0, ini), depois = campo.value.slice(fim);
+    campo.value = antes + (antes && !antes.endsWith("\n") ? "\n" : "") + marcador + (depois && !depois.startsWith("\n") ? "\n" : "") + depois;
+  }
+  campo.focus();
+  atualizarPrevia();
+};
+$("mol-carregar-enunciado").onclick = () => {
+  const m = ($("bq-enunciado").value || "").match(/\[mol\]([\s\S]*?)\[\/mol\]/);
+  if (!m) { alert("O enunciado não tem nenhuma estrutura para carregar."); return; }
+  const dados = molParse(m[1]);
+  if (!dados) { alert("Não consegui ler essa estrutura."); return; }
+  molSalvarEstado();
+  MOL.atomos = dados.atomos;
+  MOL.ligacoes = dados.ligacoes;
+  MOL.proxId = Math.max(0, ...MOL.atomos.map((a) => a.id), ...MOL.ligacoes.map((l) => l.id)) + 1;
+  MOL.selecionado = null;
+  molRender();
 };
 $("mol-fechar").onclick = () => { $("editor-estrutural").hidden = true; };
 $("mol-desfazer").onclick = molDesfazer;
