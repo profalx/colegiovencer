@@ -1538,7 +1538,7 @@ function molDesenhar(svg, atomos, ligacoes, selecionado, interativo = true) {
       texto.textContent = mapear(a.rotulo, SUB);
       g.append(texto);
     } else {
-      g.append(molEl("circle", { cx: a.x, cy: a.y, r: 2.5, fill: "#202124" }));
+      // Carbono com ligacoes: so o encontro das linhas, sem ponto no vertice.
     }
     if (selecionado && selecionado.tipo === "atomo" && selecionado.id === a.id) {
       g.append(molEl("circle", { cx: a.x, cy: a.y, r: 18, fill: "none", stroke: "#1A73E8", "stroke-width": 2, "stroke-dasharray": "4 3" }));
