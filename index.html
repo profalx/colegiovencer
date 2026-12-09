@@ -43,7 +43,9 @@ h3 { margin: 28px 0 12px; font-size: 1.05rem; }
 .atalhos { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; width: 100%; max-width: 640px; }
 .atalhos a { background: var(--cinza); border: 1px solid var(--borda); border-radius: 10px; padding: 16px 8px; text-decoration: none; color: var(--texto); font-weight: 500; }
 .atalhos a:hover { border-color: var(--azul); color: var(--azul-escuro); }
-.atalhos a.atalho-prof { grid-column: 1 / -1; background: #E8F0FE; border-color: #AECBFA; color: var(--azul-escuro); }
+.atalhos a.atalho-prof { grid-column: span 2; background: #E8F0FE; border-color: #AECBFA; color: var(--azul-escuro); }
+.atalhos a.atalho-aluno { grid-column: span 2; background: #E8F0FE; border-color: #AECBFA; color: var(--azul-escuro); }
+#aluno input { width: 100%; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 8px; margin-top: 8px; background: #fff; }
 #resultados { width: 100%; max-width: 580px; text-align: left; margin-bottom: 20px; }
 #resultados button { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--borda); padding: 10px 8px; cursor: pointer; }
 #resultados button:hover { background: var(--cinza); }
@@ -124,6 +126,7 @@ form .alt input[type="text"] { margin-top: 0; flex: 1; }
     <a href="#exercicios">Exercícios</a>
     <a href="#tarefas">Tarefas de Casa</a>
     <a href="#forum">Fórum</a>
+    <a href="#aluno">Área do aluno</a>
     <a href="#banco">Área do professor</a>
   </nav>
 </header>
@@ -140,6 +143,7 @@ form .alt input[type="text"] { margin-top: 0; flex: 1; }
       <a href="#exercicios">Exercícios</a>
       <a href="#tarefas">Tarefas de Casa</a>
       <a href="#forum">Fórum Tira-Dúvidas</a>
+      <a href="#aluno" class="atalho-aluno">Área do aluno</a>
       <a href="#banco" class="atalho-prof">Área do professor</a>
     </div>
   </section>
@@ -222,6 +226,88 @@ form .alt input[type="text"] { margin-top: 0; flex: 1; }
     <input id="filtro-forum" type="search" placeholder="Filtrar dúvidas por assunto ou palavra-chave..." aria-label="Filtrar dúvidas no fórum" style="width:100%;padding:10px 14px;border:1px solid var(--borda);border-radius:8px;margin:4px 0 16px;background:#fff;">
     <div id="lista-forum"></div>
     <p class="suave vazio" hidden>Ainda não há dúvidas publicadas para esta turma.</p>
+  </section>
+
+  <section id="aluno" class="secao" hidden>
+    <h2>Área do aluno</h2>
+    <p class="subtitulo">Entre com seu e-mail e senha para ver seu boletim.</p>
+    <div id="aluno-acesso" class="cartao">
+      <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px;">
+        <button class="botao" id="aluno-aba-entrar" type="button">Entrar</button>
+        <button class="botao sec" id="aluno-aba-cadastrar" type="button">Cadastrar</button>
+      </div>
+      <div id="aluno-form-entrar">
+        <label class="rot" for="aluno-email">E-mail</label>
+        <input id="aluno-email" type="email" maxlength="120" autocomplete="email">
+        <label class="rot" for="aluno-senha">Senha</label>
+        <input id="aluno-senha" type="password" maxlength="100" autocomplete="current-password">
+        <p class="suave" id="aluno-aviso-entrar" aria-live="polite"></p>
+        <button class="botao" id="aluno-entrar" type="button">Entrar</button>
+        <p class="suave" style="margin-top:12px;"><a href="#" id="aluno-esqueci">Esqueci a senha</a>&nbsp;&nbsp;·&nbsp;&nbsp;<a href="#" id="aluno-reenviar">Não recebi o código</a></p>
+      </div>
+      <div id="aluno-form-cadastrar" hidden>
+        <label class="rot" for="aluno-cad-nome">Nome completo</label>
+        <input id="aluno-cad-nome" type="text" maxlength="120" autocomplete="name">
+        <label class="rot" for="aluno-cad-turma">Turma</label>
+        <select id="aluno-cad-turma"></select>
+        <label class="rot" for="aluno-cad-email">E-mail</label>
+        <input id="aluno-cad-email" type="email" maxlength="120" autocomplete="email">
+        <label class="rot" for="aluno-cad-senha">Senha (mínimo 6 caracteres)</label>
+        <input id="aluno-cad-senha" type="password" maxlength="100" autocomplete="new-password">
+        <label class="rot" for="aluno-cad-senha2">Confirmar senha</label>
+        <input id="aluno-cad-senha2" type="password" maxlength="100" autocomplete="new-password">
+        <p class="suave" id="aluno-aviso-cadastrar" aria-live="polite"></p>
+        <button class="botao" id="aluno-cadastrar" type="button">Criar conta</button>
+      </div>
+      <div id="aluno-form-codigo" hidden>
+        <p class="suave">Enviamos um código de 6 dígitos para <strong id="aluno-codigo-email"></strong>. Digite o código para ativar sua conta.</p>
+        <label class="rot" for="aluno-codigo">Código</label>
+        <input id="aluno-codigo" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+        <p class="suave" id="aluno-aviso-codigo" aria-live="polite"></p>
+        <button class="botao" id="aluno-confirmar-codigo" type="button">Ativar conta</button>
+        <button class="botao sec" id="aluno-reenviar-codigo" type="button" style="margin-left:8px;">Reenviar código</button>
+      </div>
+      <div id="aluno-form-recuperar" hidden>
+        <p class="suave">Informe seu e-mail para receber um código de recuperação.</p>
+        <label class="rot" for="aluno-rec-email">E-mail</label>
+        <input id="aluno-rec-email" type="email" maxlength="120" autocomplete="email">
+        <p class="suave" id="aluno-aviso-rec" aria-live="polite"></p>
+        <button class="botao" id="aluno-enviar-rec" type="button">Enviar código</button>
+        <div id="aluno-rec-codigo-area" hidden style="margin-top:12px;">
+          <label class="rot" for="aluno-rec-codigo">Código</label>
+          <input id="aluno-rec-codigo" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code">
+          <label class="rot" for="aluno-rec-senha">Nova senha (mínimo 6 caracteres)</label>
+          <input id="aluno-rec-senha" type="password" maxlength="100" autocomplete="new-password">
+          <p class="suave" id="aluno-aviso-rec2" aria-live="polite"></p>
+          <button class="botao" id="aluno-redefinir" type="button">Redefinir senha</button>
+        </div>
+        <p class="suave" style="margin-top:12px;"><a href="#" id="aluno-voltar-entrar">Voltar para entrar</a></p>
+      </div>
+    </div>
+    <div id="aluno-painel" hidden>
+      <div class="cartao">
+        <h3 style="margin:0 0 4px;" id="aluno-ola">Olá!</h3>
+        <p class="suave" id="aluno-dados"></p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="botao" id="aluno-ver-boletim" type="button">Ver meu boletim</button>
+          <button class="botao sec" id="aluno-trocar-senha" type="button">Trocar senha</button>
+          <button class="botao sec" id="aluno-sair" type="button">Sair</button>
+        </div>
+      </div>
+      <div id="aluno-boletim" class="cartao" hidden>
+        <h3 style="margin:0 0 8px;" id="aluno-boletim-titulo">Meu boletim</h3>
+        <div id="aluno-boletim-conteudo"></div>
+      </div>
+      <div id="aluno-senha-form" class="cartao" hidden>
+        <h3 style="margin:0 0 8px;">Trocar senha</h3>
+        <label class="rot" for="aluno-senha-atual">Senha atual</label>
+        <input id="aluno-senha-atual" type="password" maxlength="100" autocomplete="current-password">
+        <label class="rot" for="aluno-senha-nova">Nova senha (mínimo 6 caracteres)</label>
+        <input id="aluno-senha-nova" type="password" maxlength="100" autocomplete="new-password">
+        <p class="suave" id="aluno-aviso-senha" aria-live="polite"></p>
+        <button class="botao" id="aluno-salvar-senha" type="button">Salvar nova senha</button>
+      </div>
+    </div>
   </section>
 
   <section id="banco" class="secao" hidden>
@@ -2223,11 +2309,255 @@ carregarAssuntos();
 carregarForum();
 filtrar();
 
+/* ---- Área do aluno ---- */
+const CHAVE_ALUNO = "portal-aluno-sessao";
+let alunoSessao = null;
+try { alunoSessao = JSON.parse(sessionStorage.getItem(CHAVE_ALUNO)); } catch (e) {}
+if (!alunoSessao || typeof alunoSessao !== "object" || !alunoSessao.token) alunoSessao = null;
+
+// Chama o Apps Script sem a senha do professor: as ações do aluno
+// (aluno*) são validadas no servidor por e-mail, senha e token.
+async function alunoApi(dados) {
+  const r = await fetch(URL_PAINEL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(dados)
+  });
+  return r.json();
+}
+function alunoSalvarSessao(s) {
+  alunoSessao = s || null;
+  try {
+    if (s) sessionStorage.setItem(CHAVE_ALUNO, JSON.stringify(s));
+    else sessionStorage.removeItem(CHAVE_ALUNO);
+  } catch (e) {}
+}
+function alunoAviso(id, texto, erro) {
+  const el = $(id);
+  if (!el) return;
+  el.textContent = texto || "";
+  el.style.color = erro ? "var(--vermelho)" : "";
+}
+const alunoEmailOk = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+function alunoMostrarForm(qual) {
+  ["aluno-form-entrar", "aluno-form-cadastrar", "aluno-form-codigo", "aluno-form-recuperar"].forEach((id) => { $(id).hidden = id !== qual; });
+  $("aluno-aba-entrar").className = qual === "aluno-form-entrar" ? "botao" : "botao sec";
+  $("aluno-aba-cadastrar").className = qual === "aluno-form-cadastrar" ? "botao" : "botao sec";
+}
+function atualizarAreaAluno() {
+  const logado = Boolean(alunoSessao && alunoSessao.token);
+  $("aluno-acesso").hidden = logado;
+  $("aluno-painel").hidden = !logado;
+  if (logado) {
+    $("aluno-ola").textContent = "Olá, " + alunoSessao.nome.split(" ")[0] + "!";
+    $("aluno-dados").textContent = (TURMAS[alunoSessao.turma] || alunoSessao.turma) + " · " + alunoSessao.email;
+    $("aluno-boletim").hidden = true;
+    $("aluno-senha-form").hidden = true;
+  }
+}
+function alunoSessaoExpirou() {
+  alunoSalvarSessao(null);
+  atualizarAreaAluno();
+  alunoMostrarForm("aluno-form-entrar");
+  alunoAviso("aluno-aviso-entrar", "Sua sessão expirou. Entre de novo.", true);
+}
+
+$("aluno-aba-entrar").onclick = () => alunoMostrarForm("aluno-form-entrar");
+$("aluno-aba-cadastrar").onclick = () => alunoMostrarForm("aluno-form-cadastrar");
+
+$("aluno-entrar").onclick = async () => {
+  const email = $("aluno-email").value.trim().toLowerCase();
+  const senha = $("aluno-senha").value;
+  if (!alunoEmailOk(email)) return alunoAviso("aluno-aviso-entrar", "Informe um e-mail válido.", true);
+  if (!senha) return alunoAviso("aluno-aviso-entrar", "Informe sua senha.", true);
+  alunoAviso("aluno-aviso-entrar", "Entrando...");
+  try {
+    const r = await alunoApi({ acao: "alunoEntrar", email, senha });
+    if (!r.ok) throw new Error(r.erro || "Não foi possível entrar.");
+    alunoSalvarSessao({ token: r.token, nome: r.nome, turma: r.turma, email: r.email || email });
+    $("aluno-senha").value = "";
+    atualizarAreaAluno();
+  } catch (e) {
+    alunoAviso("aluno-aviso-entrar", e.message || "Não foi possível entrar. Tente de novo.", true);
+  }
+};
+
+$("aluno-cadastrar").onclick = async () => {
+  const nome = $("aluno-cad-nome").value.trim();
+  const turma = $("aluno-cad-turma").value;
+  const email = $("aluno-cad-email").value.trim().toLowerCase();
+  const senha = $("aluno-cad-senha").value;
+  const senha2 = $("aluno-cad-senha2").value;
+  if (nome.length < 2) return alunoAviso("aluno-aviso-cadastrar", "Informe seu nome completo.", true);
+  if (!turma) return alunoAviso("aluno-aviso-cadastrar", "Escolha sua turma.", true);
+  if (!alunoEmailOk(email)) return alunoAviso("aluno-aviso-cadastrar", "Informe um e-mail válido.", true);
+  if (senha.length < 6) return alunoAviso("aluno-aviso-cadastrar", "A senha precisa ter pelo menos 6 caracteres.", true);
+  if (senha !== senha2) return alunoAviso("aluno-aviso-cadastrar", "As senhas não conferem.", true);
+  alunoAviso("aluno-aviso-cadastrar", "Criando sua conta e enviando o código...");
+  try {
+    const r = await alunoApi({ acao: "alunoCadastrar", nome, turma, email, senha });
+    if (!r.ok) throw new Error(r.erro || "Não foi possível criar a conta.");
+    $("aluno-codigo-email").textContent = email;
+    $("aluno-codigo").value = "";
+    alunoMostrarForm("aluno-form-codigo");
+  } catch (e) {
+    alunoAviso("aluno-aviso-cadastrar", e.message || "Não foi possível criar a conta. Tente de novo.", true);
+  }
+};
+
+$("aluno-confirmar-codigo").onclick = async () => {
+  const email = $("aluno-codigo-email").textContent.trim().toLowerCase();
+  const codigo = $("aluno-codigo").value.trim();
+  if (codigo.length !== 6) return alunoAviso("aluno-aviso-codigo", "Digite o código de 6 dígitos enviado ao seu e-mail.", true);
+  alunoAviso("aluno-aviso-codigo", "Verificando...");
+  try {
+    const r = await alunoApi({ acao: "alunoVerificar", email, codigo });
+    if (!r.ok) throw new Error(r.erro || "Não foi possível verificar o código.");
+    alunoSalvarSessao({ token: r.token, nome: r.nome, turma: r.turma, email: r.email || email });
+    $("aluno-codigo").value = "";
+    atualizarAreaAluno();
+  } catch (e) {
+    alunoAviso("aluno-aviso-codigo", e.message || "Não foi possível verificar o código.", true);
+  }
+};
+
+$("aluno-reenviar-codigo").onclick = async () => {
+  const email = $("aluno-codigo-email").textContent.trim().toLowerCase();
+  alunoAviso("aluno-aviso-codigo", "Enviando um novo código...");
+  try {
+    const r = await alunoApi({ acao: "alunoReenviarCodigo", email });
+    if (!r.ok) throw new Error(r.erro || "Não foi possível reenviar o código.");
+    alunoAviso("aluno-aviso-codigo", "Código reenviado. Confira seu e-mail (e a caixa de spam).");
+  } catch (e) {
+    alunoAviso("aluno-aviso-codigo", e.message || "Não foi possível reenviar o código.", true);
+  }
+};
+
+$("aluno-reenviar").onclick = async (ev) => {
+  ev.preventDefault();
+  const email = $("aluno-email").value.trim().toLowerCase();
+  if (!alunoEmailOk(email)) return alunoAviso("aluno-aviso-entrar", "Informe seu e-mail para reenviar o código.", true);
+  alunoAviso("aluno-aviso-entrar", "Enviando o código...");
+  try {
+    const r = await alunoApi({ acao: "alunoReenviarCodigo", email });
+    if (!r.ok) throw new Error(r.erro || "Não foi possível reenviar o código.");
+    $("aluno-codigo-email").textContent = email;
+    alunoMostrarForm("aluno-form-codigo");
+    alunoAviso("aluno-aviso-codigo", "Código reenviado. Confira seu e-mail (e a caixa de spam).");
+  } catch (e) {
+    alunoAviso("aluno-aviso-entrar", e.message || "Não foi possível reenviar o código.", true);
+  }
+};
+
+$("aluno-esqueci").onclick = (ev) => { ev.preventDefault(); alunoMostrarForm("aluno-form-recuperar"); };
+$("aluno-voltar-entrar").onclick = (ev) => { ev.preventDefault(); alunoMostrarForm("aluno-form-entrar"); };
+
+$("aluno-enviar-rec").onclick = async () => {
+  const email = $("aluno-rec-email").value.trim().toLowerCase();
+  if (!alunoEmailOk(email)) return alunoAviso("aluno-aviso-rec", "Informe um e-mail válido.", true);
+  alunoAviso("aluno-aviso-rec", "Enviando o código...");
+  try {
+    const r = await alunoApi({ acao: "alunoRecuperar", email });
+    if (!r.ok) throw new Error(r.erro || "Não foi possível enviar o código.");
+    $("aluno-rec-codigo-area").hidden = false;
+    alunoAviso("aluno-aviso-rec", "Se o e-mail estiver cadastrado, você receberá um código. Confira também a caixa de spam.");
+  } catch (e) {
+    alunoAviso("aluno-aviso-rec", e.message || "Não foi possível enviar o código.", true);
+  }
+};
+
+$("aluno-redefinir").onclick = async () => {
+  const email = $("aluno-rec-email").value.trim().toLowerCase();
+  const codigo = $("aluno-rec-codigo").value.trim();
+  const senha = $("aluno-rec-senha").value;
+  if (codigo.length !== 6) return alunoAviso("aluno-aviso-rec2", "Digite o código de 6 dígitos.", true);
+  if (senha.length < 6) return alunoAviso("aluno-aviso-rec2", "A nova senha precisa ter pelo menos 6 caracteres.", true);
+  alunoAviso("aluno-aviso-rec2", "Redefinindo sua senha...");
+  try {
+    const r = await alunoApi({ acao: "alunoRedefinir", email, codigo, senha });
+    if (!r.ok) throw new Error(r.erro || "Não foi possível redefinir a senha.");
+    alunoMostrarForm("aluno-form-entrar");
+    alunoAviso("aluno-aviso-entrar", "Senha redefinida. Entre com sua nova senha.");
+  } catch (e) {
+    alunoAviso("aluno-aviso-rec2", e.message || "Não foi possível redefinir a senha.", true);
+  }
+};
+
+$("aluno-ver-boletim").onclick = async () => {
+  $("aluno-senha-form").hidden = true;
+  $("aluno-boletim").hidden = false;
+  $("aluno-boletim-conteudo").textContent = "Carregando seu boletim...";
+  try {
+    const r = await alunoApi({ acao: "alunoBoletim", token: alunoSessao.token });
+    if (!r.ok && r.erro === "sessao") return alunoSessaoExpirou();
+    if (!r.ok) throw new Error(r.erro || "Não foi possível carregar o boletim.");
+    const area = $("aluno-boletim-conteudo");
+    area.textContent = "";
+    $("aluno-boletim-titulo").textContent = "Boletim de " + r.nome;
+    if (!r.itens || !r.itens.length) {
+      area.append(criar("p", "suave", "Ainda não há notas lançadas para você."));
+      return;
+    }
+    r.itens.forEach((it) => {
+      const linha = criar("p", "", "");
+      linha.append(criar("strong", "", it.rotulo + ": "), document.createTextNode(String(it.valor)));
+      area.append(linha);
+    });
+  } catch (e) {
+    $("aluno-boletim-conteudo").textContent = e.message || "Não foi possível carregar o boletim.";
+  }
+};
+
+$("aluno-trocar-senha").onclick = () => {
+  $("aluno-boletim").hidden = true;
+  $("aluno-senha-form").hidden = false;
+  $("aluno-senha-form").scrollIntoView({ block: "start" });
+};
+
+$("aluno-salvar-senha").onclick = async () => {
+  const atual = $("aluno-senha-atual").value;
+  const nova = $("aluno-senha-nova").value;
+  if (!atual) return alunoAviso("aluno-aviso-senha", "Informe sua senha atual.", true);
+  if (nova.length < 6) return alunoAviso("aluno-aviso-senha", "A nova senha precisa ter pelo menos 6 caracteres.", true);
+  alunoAviso("aluno-aviso-senha", "Salvando...");
+  try {
+    const r = await alunoApi({ acao: "alunoSenha", token: alunoSessao.token, senhaAtual: atual, senhaNova: nova });
+    if (!r.ok && r.erro === "sessao") return alunoSessaoExpirou();
+    if (!r.ok) throw new Error(r.erro || "Não foi possível trocar a senha.");
+    $("aluno-senha-atual").value = "";
+    $("aluno-senha-nova").value = "";
+    alunoAviso("aluno-aviso-senha", "Senha trocada.");
+  } catch (e) {
+    alunoAviso("aluno-aviso-senha", e.message || "Não foi possível trocar a senha.", true);
+  }
+};
+
+$("aluno-sair").onclick = async () => {
+  try { await alunoApi({ acao: "alunoSair", token: alunoSessao.token }); } catch (e) {}
+  alunoSalvarSessao(null);
+  atualizarAreaAluno();
+  alunoMostrarForm("aluno-form-entrar");
+};
+
+// Turmas do cadastro e estado inicial
+(function () {
+  const ph = criar("option", "", "Escolha sua turma");
+  ph.value = "";
+  $("aluno-cad-turma").append(ph);
+  Object.entries(TURMAS).forEach(([k, v]) => {
+    const o = criar("option", "", v);
+    o.value = k;
+    $("aluno-cad-turma").append(o);
+  });
+})();
+atualizarAreaAluno();
+
 /* ---- Navegação entre seções ---- */
 function navegar() {
   let alvo = location.hash.slice(1) || "inicio";
-  if (!["inicio", "aulas", "exercicios", "tarefas", "forum", "banco"].includes(alvo)) alvo = "inicio";
+  if (!["inicio", "aulas", "exercicios", "tarefas", "forum", "aluno", "banco"].includes(alvo)) alvo = "inicio";
   if (alvo === "banco") abrirBanco();
+  if (alvo === "aluno") atualizarAreaAluno();
   document.querySelectorAll(".secao").forEach((s) => { s.hidden = s.id !== alvo; });
   $("topo").hidden = alvo === "inicio";
   document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("ativo", a.hash === "#" + alvo));
