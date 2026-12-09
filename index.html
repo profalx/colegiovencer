@@ -1303,6 +1303,9 @@ async function carregarAssuntosBanco(escolher = "") {
   bancoAssuntos = r.assuntos;
   const menu = $("banco-assunto");
   menu.textContent = "";
+  const ph = criar("option", "", "Escolha o conteúdo");
+  ph.value = "";
+  menu.append(ph);
   bancoAssuntos.forEach((a, i) => {
     const nomes = chaves(a.turma).map((k) => TURMAS[k]).join(", ");
     const o = criar("option", "", a.assunto + (nomes ? ` (${nomes})` : "") + (a.publicado ? "" : " — não publicado"));
@@ -1339,7 +1342,11 @@ async function lerAssuntoBanco() {
   limparFormBanco();
   $("banco-lista").textContent = "";
   const a = assuntoAtual();
-  if (!a || a.gid === null) {
+  if (!a) {
+    $("banco-lista").append(criar("p", "suave", "Escolha um conteúdo acima para ver as questões."));
+    return;
+  }
+  if (a.gid === null) {
     $("banco-lista").append(criar("p", "suave", "Não encontrei a aba deste assunto na planilha."));
     return;
   }
@@ -1477,6 +1484,7 @@ $("banco-form").addEventListener("submit", async (ev) => {
   const outra = ev.submitter && ev.submitter.id === "bq-salvar-nova";
   const f = lerFormBanco();
   const a = assuntoAtual();
+  if (!a) return avisoBanco("Escolha um conteúdo acima antes de salvar a questão.", true);
   const iC = LETRAS.indexOf(f.correta.toLowerCase());
   if (!f.enunciado) return avisoBanco("Falta o enunciado.", true);
   if (!f.alt[0] || !f.alt[1]) return avisoBanco("Preencha pelo menos as alternativas A e B.", true);
@@ -1492,7 +1500,10 @@ $("banco-form").addEventListener("submit", async (ev) => {
 });
 
 $("bq-cancelar").onclick = () => { limparFormBanco(); avisoBanco(""); };
-$("banco-nova-questao").onclick = () => abrirFormBanco();
+$("banco-nova-questao").onclick = () => {
+  if (!assuntoAtual()) return avisoBanco("Escolha um conteúdo acima antes de criar uma questão.", true);
+  abrirFormBanco();
+};
 $("banco-assunto").onchange = () => { avisoBanco(""); if (questoesVisiveis()) lerAssuntoBanco(); };
 
 async function apagarQuestao(q) {
