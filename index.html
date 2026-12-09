@@ -103,6 +103,13 @@ form .alt input[type="text"] { margin-top: 0; flex: 1; }
 .botao.sec { background: #fff; color: var(--azul-escuro); border: 1px solid var(--azul); }
 .botao.sec:hover { background: #E8F0FE; }
 
+
+/* ========= EDITOR DE FÓRMULAS ESTRUTURAIS ========= */
+#mol-svg { width: 100%; height: auto; background: #fff; border: 1px solid var(--borda); border-radius: 8px; touch-action: none; cursor: crosshair; }
+.mol-ferramentas { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; }
+.mol-ferramentas button { background: #fff; border: 1px solid var(--borda); border-radius: 16px; padding: 5px 12px; cursor: pointer; font-size: .88rem; }
+.mol-ferramentas button:hover { border-color: var(--azul); }
+.mol-ferramentas button[aria-pressed="true"] { background: var(--azul); border-color: var(--azul); color: #fff; }
 @media (max-width: 560px) { .atalhos { grid-template-columns: 1fr 1fr; } }
 </style>
 </head>
@@ -230,12 +237,13 @@ form .alt input[type="text"] { margin-top: 0; flex: 1; }
         <button class="botao" id="banco-nova-questao" type="button">+ Nova questão</button>
         <form id="banco-form" class="cartao" hidden style="margin-top:16px;">
           <h3 id="bq-titulo" style="margin:0 0 8px;">Nova questão</h3>
-          <p class="suave">Formatação: clique no campo que quer formatar e use os botões abaixo. Para subscritos e sobrescritos, selecione o trecho (ou deixe o cursor depois do número).</p>
+          <p class="suave">Editor de texto: clique no campo que quer formatar e use os botões abaixo — Negrito (Ctrl+B), Itálico (Ctrl+I) e Sublinhado (Ctrl+U) funcionam no trecho selecionado (ou onde estiver o cursor). Para subscritos e sobrescritos, selecione o trecho (ou deixe o cursor depois do número). A prévia abaixo mostra como a questão vai aparecer para o aluno.</p>
           <div id="bq-barra" class="barra-fmt" role="toolbar" aria-label="Formatação"></div>
           <label class="rot" for="bq-enunciado">Enunciado</label>
           <textarea id="bq-enunciado" data-fmt rows="4" maxlength="3000" required></textarea>
           <label class="rot" for="bq-imagem">Imagem (opcional)</label>
           <input id="bq-imagem" type="text" maxlength="200" placeholder="Nome do arquivo enviado ao GitHub, ex.: acidez-q2.jpg">
+          <button class="botao sec" id="bq-abrir-editor" type="button" style="margin-top:8px;">Editor de fórmulas estruturais</button>
           <span class="rot">Alternativas (marque a correta)</span>
           <div class="alt"><input type="radio" name="bq-correta" value="A" aria-label="A é a correta"><strong>A</strong><input type="text" id="bq-alt-a" data-fmt maxlength="1000"></div>
           <div class="alt"><input type="radio" name="bq-correta" value="B" aria-label="B é a correta"><strong>B</strong><input type="text" id="bq-alt-b" data-fmt maxlength="1000"></div>
@@ -250,6 +258,52 @@ form .alt input[type="text"] { margin-top: 0; flex: 1; }
           <h3 style="margin:24px 0 8px;">Prévia</h3>
           <div id="bq-previa"></div>
         </form>
+        <div id="editor-estrutural" class="cartao" hidden style="margin-top:16px;">
+          <h3 style="margin:0 0 4px;">Editor de fórmulas estruturais</h3>
+          <p class="suave">Monte a estrutura da questão: escolha <strong>Átomo</strong>, clique no quadro para colocar o primeiro átomo e clique de novo em outro lugar para ligar o próximo a ele. Com <strong>Ligação</strong>, clique em dois átomos para ligá-los (clique numa ligação para mudar simples → dupla → tripla). Com <strong>Selecionar</strong>, arraste um átomo para mover. Depois baixe a imagem, suba no GitHub e escreva o nome do arquivo no campo <strong>Imagem</strong> da questão.</p>
+          <div class="mol-ferramentas" role="toolbar" aria-label="Ferramentas do editor">
+            <button type="button" data-mol-ferramenta="selecionar">Selecionar</button>
+            <button type="button" data-mol-ferramenta="atomo" aria-pressed="true">Átomo</button>
+            <button type="button" data-mol-ferramenta="ligacao">Ligação</button>
+            <button type="button" data-mol-ferramenta="apagar">Apagar</button>
+          </div>
+          <div class="mol-ferramentas" role="toolbar" aria-label="Átomos">
+            <span class="suave">Átomo:</span>
+            <button type="button" data-mol-rotulo="C" aria-pressed="true">C</button>
+            <button type="button" data-mol-rotulo="O">O</button>
+            <button type="button" data-mol-rotulo="N">N</button>
+            <button type="button" data-mol-rotulo="S">S</button>
+            <button type="button" data-mol-rotulo="Cl">Cl</button>
+            <button type="button" data-mol-rotulo="Br">Br</button>
+            <button type="button" data-mol-rotulo="F">F</button>
+            <button type="button" data-mol-rotulo="CH3">CH₃</button>
+            <button type="button" data-mol-rotulo="CH2">CH₂</button>
+            <button type="button" data-mol-rotulo="OH">OH</button>
+            <button type="button" data-mol-rotulo="NH2">NH₂</button>
+          </div>
+          <div class="mol-ferramentas" role="toolbar" aria-label="Modelos prontos">
+            <span class="suave">Modelos:</span>
+            <button type="button" data-mol-modelo="benzeno">Benzeno</button>
+            <button type="button" data-mol-modelo="ciclo-hexano">Ciclo-hexano</button>
+            <button type="button" data-mol-modelo="ciclopentano">Ciclopentano</button>
+            <button type="button" data-mol-modelo="metil">Metil (–CH₃)</button>
+            <button type="button" data-mol-modelo="etil">Etil (–CH₂CH₃)</button>
+            <button type="button" data-mol-modelo="oh">Hidroxila (–OH)</button>
+            <button type="button" data-mol-modelo="cooh">Carboxila (–COOH)</button>
+            <button type="button" data-mol-modelo="nh2">Amino (–NH₂)</button>
+            <button type="button" data-mol-modelo="carbonila">Carbonila (C=O)</button>
+            <button type="button" data-mol-modelo="tripla">Tripla (C≡C)</button>
+          </div>
+          <svg id="mol-svg" viewBox="0 0 640 360" role="img" aria-label="Quadro para desenhar a estrutura"></svg>
+          <div style="margin-top:12px; display:flex; flex-wrap:wrap; gap:8px;">
+            <button class="botao sec" id="mol-desfazer" type="button">Desfazer</button>
+            <button class="botao sec" id="mol-limpar" type="button">Limpar tudo</button>
+            <button class="botao" id="mol-baixar-svg" type="button">Baixar SVG</button>
+            <button class="botao sec" id="mol-baixar-png" type="button">Baixar PNG</button>
+            <button class="botao sec" id="mol-fechar" type="button">Fechar editor</button>
+          </div>
+          <p class="suave" style="margin-top:8px;">Dica: duplo clique num átomo para trocar o rótulo dele. A imagem baixada vai para o GitHub como os arquivos acidez-q2.jpg — depois é só escrever o nome dela no campo Imagem.</p>
+        </div>
         <h3 style="margin-top:28px;">Questões deste assunto</h3>
         <div id="banco-lista"></div>
       </div>
@@ -364,6 +418,32 @@ function criar(tag, classe, texto) {
   if (classe) e.className = classe;
   if (texto !== undefined) e.textContent = texto;
   return e;
+}
+
+/* ---- Editor de texto do banco de questoes ----
+   O banco guarda texto simples na planilha. A formatacao usa marcadores:
+   **negrito**, *italico* e __sublinhado__. Esta funcao transforma esses
+   marcadores em <strong>/<em>/<u> escapando todo o resto, entao nada
+   digitado vira codigo. Quebras de linha viram <br>. */
+function appendTextoComQuebras(frag, texto) {
+  texto.split("\n").forEach((parte, i) => {
+    if (i) frag.append(document.createElement("br"));
+    if (parte) frag.append(document.createTextNode(parte));
+  });
+}
+function fragmentoFormatado(texto) {
+  const frag = document.createDocumentFragment();
+  const re = /\*\*([^*]+)\*\*|__([^_]+)__|\*([^*]+)\*/g;
+  let ultimo = 0, m;
+  while ((m = re.exec(texto || "")) !== null) {
+    appendTextoComQuebras(frag, texto.slice(ultimo, m.index));
+    const el = document.createElement(m[1] ? "strong" : m[2] ? "u" : "em");
+    appendTextoComQuebras(el, m[1] || m[2] || m[3]);
+    frag.append(el);
+    ultimo = m.index + m[0].length;
+  }
+  appendTextoComQuebras(frag, (texto || "").slice(ultimo));
+  return frag;
 }
 
 const indice = [];   // itens que a busca consegue encontrar
@@ -601,12 +681,15 @@ function cartaoQuestao(q, numero, mostrarAssunto = false, semEmbaralhar = false)
     if (intro) titulo.append(document.createTextNode(intro));
     const ul = criar("ul", "enunciado-lista");
     partes.filter(Boolean).forEach((item) => {
-      ul.append(criar("li", "", "• " + item.trim()));
+      const li = criar("li", "");
+      li.append(fragmentoFormatado("• " + item.trim()));
+      ul.append(li);
     });
     titulo.append(ul);
     if (fechamento) titulo.append(document.createTextNode(fechamento));
   } else {
-    titulo.textContent = textoCompleto;
+    titulo.append(document.createTextNode(numero + ". "));
+    titulo.append(fragmentoFormatado(q.pergunta));
   }
   c.append(titulo);
   if (linkSeguro(q.imagem)) {
@@ -615,14 +698,18 @@ function cartaoQuestao(q, numero, mostrarAssunto = false, semEmbaralhar = false)
     c.append(img);
   }
   const botoes = opcoes.map((op, i) => {
-    const b = criar("button", "opcao", `${"ABCDE"[i]}) ${op}`);
+    const b = criar("button", "opcao");
+    b.append(document.createTextNode(`${"ABCDE"[i]}) `));
+    b.append(fragmentoFormatado(op));
     b.onclick = () => {
       if (feito) return;
       feito = true; respondidas++;
       const certo = i === correta;
       if (certo) acertos++; else b.classList.add("errada");
       botoes[correta].classList.add("certa");
-      retorno.textContent = (certo ? "✔ Você acertou! " : "✘ Não foi dessa vez. ") + q.explicacao;
+      retorno.textContent = "";
+      retorno.append(document.createTextNode(certo ? "✔ Você acertou! " : "✘ Não foi dessa vez. "));
+      retorno.append(fragmentoFormatado(q.explicacao || ""));
       retorno.style.color = certo ? "var(--verde)" : "var(--vermelho)";
       placar();
     };
@@ -1230,15 +1317,43 @@ function botaoFmt(rotulo, titulo, acao) {
   b.onmousedown = (e) => e.preventDefault();      // mantém a seleção do texto
   b.onclick = acao;
   $("bq-barra").append(b);
+  return b;
+}
+/* Envolve a seleção (ou insere os marcadores no cursor) em **, * ou __.
+   Sem seleção, o cursor fica entre os marcadores, pronto para digitar. */
+function envolverMarcacao(antes, depois) {
+  const el = campoFmt || bq("enunciado");
+  let ini = el.selectionStart ?? el.value.length;
+  let fim = el.selectionEnd ?? ini;
+  if (ini === fim) {
+    el.setRangeText(antes + depois, ini, fim, "end");
+    el.selectionStart = el.selectionEnd = ini + antes.length;
+  } else {
+    el.setRangeText(antes + el.value.slice(ini, fim) + depois, ini, fim, "end");
+  }
+  el.focus();
+  el.dispatchEvent(new Event("input", { bubbles: true }));
 }
 botaoFmt("x₂", "Subscrito (selecione o número)", () => editarCampo((t) => mapear(t, SUB), true));
 botaoFmt("x²", "Sobrescrito (selecione o número ou a carga)", () => editarCampo((t) => mapear(t, SUP), true));
 botaoFmt("H₂O", "Fórmula automática: põe os números em subscrito no trecho selecionado (ou no campo todo)",
   () => editarCampo((t) => t.replace(/([A-Za-zℓ)\]])(\d+)/g, (_, a, n) => a + mapear(n, SUB)), false, true));
+// Editor de texto: negrito, itálico, sublinhado e limpar formatação
+botaoFmt("B", "Negrito (Ctrl+B)", () => envolverMarcacao("**", "**")).style.fontWeight = "700";
+botaoFmt("I", "Itálico (Ctrl+I)", () => envolverMarcacao("*", "*")).style.fontStyle = "italic";
+botaoFmt("S", "Sublinhado (Ctrl+U)", () => envolverMarcacao("__", "__")).style.textDecoration = "underline";
+botaoFmt("Limpar", "Tirar a formatação do trecho selecionado (ou do campo todo)", () => editarCampo((t) => t.replace(/\*\*|__|[\*_]/g, ""), false, true));
 ["→", "⇌", "Δ", "°", "ℓ", "×", "·", "±", "≈", "µ", "↑", "↓"].forEach((simbolo) => botaoFmt(simbolo, "Inserir " + simbolo, () => editarCampo(() => simbolo)));
 botaoFmt("• item", "Item de lista (aparece como tópico no site)", () => editarCampo(() => "\n• "));
 
 $("banco-form").addEventListener("focusin", (e) => { if (e.target.matches("[data-fmt]")) campoFmt = e.target; });
+$("banco-form").addEventListener("keydown", (e) => {
+  if (!(e.ctrlKey || e.metaKey) || !e.target.matches("[data-fmt]")) return;
+  const atalho = { b: ["**", "**"], i: ["*", "*"], u: ["__", "__"] }[e.key.toLowerCase()];
+  if (!atalho) return;
+  e.preventDefault();
+  envolverMarcacao(atalho[0], atalho[1]);
+});
 $("banco-form").addEventListener("input", atualizarPrevia);
 $("banco-form").addEventListener("change", atualizarPrevia);
 
@@ -1283,6 +1398,323 @@ $("banco-novo-assunto").onclick = async () => {
   await carregarAssuntosBanco(nome);
   avisoBanco(`Assunto criado. Para os alunos o verem: na planilha, publique a aba “${nome}” em CSV e cole o link na coluna link da aba assuntos.`);
 };
+
+
+/* ---- Editor de fórmulas estruturais (química orgânica) ----
+   Desenha a estrutura em SVG e exporta como imagem. A imagem vai para o
+   GitHub e o nome do arquivo é usado no campo Imagem da questão, que o
+   site já sabe mostrar. Nada aqui muda o que é salvo na planilha. */
+const MOL = { atomos: [], ligacoes: [], proxId: 1, ferramenta: "atomo", rotulo: "C", selecionado: null, historico: [], jaAbriu: false };
+const MOL_NS = "http://www.w3.org/2000/svg";
+const MOL_LARGURA = 640, MOL_ALTURA = 360;
+
+function molSalvarEstado() {
+  MOL.historico.push(JSON.stringify({ atomos: MOL.atomos, ligacoes: MOL.ligacoes, proxId: MOL.proxId }));
+  if (MOL.historico.length > 50) MOL.historico.shift();
+}
+function molDesfazer() {
+  const s = MOL.historico.pop();
+  if (!s) return;
+  const e = JSON.parse(s);
+  MOL.atomos = e.atomos; MOL.ligacoes = e.ligacoes; MOL.proxId = e.proxId;
+  MOL.selecionado = null;
+  molRender();
+}
+function molEl(tag, attrs) {
+  const e = document.createElementNS(MOL_NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  return e;
+}
+function molAdicionarAtomo(x, y, rotulo, salvar = true) {
+  if (salvar) molSalvarEstado();
+  const a = { id: MOL.proxId++, x: Math.round(x), y: Math.round(y), rotulo };
+  MOL.atomos.push(a);
+  return a;
+}
+function molLigacaoEntre(a, b) {
+  return MOL.ligacoes.find((l) => (l.a === a.id && l.b === b.id) || (l.a === b.id && l.b === a.id)) || null;
+}
+function molAdicionarLigacao(a, b, ordem = 1, salvar = true) {
+  if (!a || !b || a.id === b.id || molLigacaoEntre(a, b)) return null;
+  if (salvar) molSalvarEstado();
+  const l = { id: MOL.proxId++, a: a.id, b: b.id, ordem };
+  MOL.ligacoes.push(l);
+  return l;
+}
+function molApagarAtomo(a) {
+  molSalvarEstado();
+  MOL.atomos = MOL.atomos.filter((x) => x.id !== a.id);
+  MOL.ligacoes = MOL.ligacoes.filter((l) => l.a !== a.id && l.b !== a.id);
+  MOL.selecionado = null;
+}
+function molApagarLigacao(l) {
+  molSalvarEstado();
+  MOL.ligacoes = MOL.ligacoes.filter((x) => x.id !== l.id);
+  MOL.selecionado = null;
+}
+function molPonto(evt) {
+  const svg = $("mol-svg");
+  const r = svg.getBoundingClientRect();
+  const x = (evt.clientX - r.left) * MOL_LARGURA / r.width;
+  const y = (evt.clientY - r.top) * MOL_ALTURA / r.height;
+  return { x: Math.round(x / 24) * 24, y: Math.round(y / 24) * 24 };
+}
+function molAtomoPerto(x, y, raio = 16) {
+  return MOL.atomos.find((a) => Math.hypot(a.x - x, a.y - y) <= raio) || null;
+}
+function molDistPontoSegmento(px, py, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, n2 = dx * dx + dy * dy || 1;
+  let t = ((px - a.x) * dx + (py - a.y) * dy) / n2;
+  t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - (a.x + t * dx), py - (a.y + t * dy));
+}
+function molLigacaoPerto(x, y) {
+  const porId = Object.fromEntries(MOL.atomos.map((a) => [a.id, a]));
+  let melhor = null, dMin = 10;
+  MOL.ligacoes.forEach((l) => {
+    const a = porId[l.a], b = porId[l.b];
+    if (!a || !b) return;
+    const d = molDistPontoSegmento(x, y, a, b);
+    if (d < dMin) { dMin = d; melhor = l; }
+  });
+  return melhor;
+}
+function molRender() {
+  const svg = $("mol-svg");
+  if (!svg) return;
+  svg.textContent = "";
+  const porId = Object.fromEntries(MOL.atomos.map((a) => [a.id, a]));
+  MOL.ligacoes.forEach((l) => {
+    const a = porId[l.a], b = porId[l.b];
+    if (!a || !b) return;
+    const dx = b.x - a.x, dy = b.y - a.y, n = Math.hypot(dx, dy) || 1;
+    const px = -dy / n, py = dx / n;
+    const desloc = l.ordem === 1 ? [0] : l.ordem === 2 ? [-3.5, 3.5] : [-5, 0, 5];
+    desloc.forEach((d) => {
+      svg.append(molEl("line", { x1: a.x + px * d, y1: a.y + py * d, x2: b.x + px * d, y2: b.y + py * d, stroke: "#202124", "stroke-width": 2, "stroke-linecap": "round" }));
+    });
+  });
+  MOL.atomos.forEach((a) => {
+    const temLigacao = MOL.ligacoes.some((l) => l.a === a.id || l.b === a.id);
+    const mostrar = a.rotulo !== "C" || !temLigacao;
+    const g = molEl("g", {});
+    g.append(molEl("circle", { cx: a.x, cy: a.y, r: 16, fill: "transparent" }));
+    if (mostrar) {
+      const texto = molEl("text", { x: a.x, y: a.y + 5, "text-anchor": "middle", "font-size": 16, "font-weight": 600, fill: "#0D47A1" });
+      texto.setAttribute("paint-order", "stroke");
+      texto.setAttribute("stroke", "#fff");
+      texto.setAttribute("stroke-width", "4");
+      texto.textContent = mapear(a.rotulo, SUB);
+      g.append(texto);
+    } else {
+      g.append(molEl("circle", { cx: a.x, cy: a.y, r: 2.5, fill: "#202124" }));
+    }
+    if (MOL.selecionado && MOL.selecionado.tipo === "atomo" && MOL.selecionado.id === a.id) {
+      g.append(molEl("circle", { cx: a.x, cy: a.y, r: 18, fill: "none", stroke: "#1A73E8", "stroke-width": 2, "stroke-dasharray": "4 3" }));
+    }
+    svg.append(g);
+  });
+}
+function molAnel(n, duplas) {
+  molSalvarEstado();
+  const cx = 320, cy = 180, raio = 62, ids = [];
+  for (let i = 0; i < n; i++) {
+    const ang = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+    ids.push(molAdicionarAtomo(cx + raio * Math.cos(ang), cy + raio * Math.sin(ang), "C", false));
+  }
+  for (let i = 0; i < n; i++) molAdicionarLigacao(ids[i], ids[(i + 1) % n], duplas.includes(i) ? 2 : 1, false);
+  MOL.selecionado = null;
+  molRender();
+}
+function molAncorar() {
+  const sel = MOL.selecionado && MOL.selecionado.tipo === "atomo"
+    ? MOL.atomos.find((a) => a.id === MOL.selecionado.id) : null;
+  return sel || { x: 320, y: 180, id: null };
+}
+function molGrupo(tipo) {
+  molSalvarEstado();
+  const base = molAncorar();
+  const bx = base.x, by = base.y;
+  const ligar = (a) => { if (base.id) molAdicionarLigacao(base, a, 1, false); };
+  if (tipo === "metil") { ligar(molAdicionarAtomo(bx + 48, by, "CH3", false)); }
+  else if (tipo === "etil") {
+    const a = molAdicionarAtomo(bx + 48, by, "CH2", false); ligar(a);
+    molAdicionarLigacao(a, molAdicionarAtomo(bx + 96, by, "CH3", false), 1, false);
+  }
+  else if (tipo === "oh") { ligar(molAdicionarAtomo(bx + 48, by, "OH", false)); }
+  else if (tipo === "nh2") { ligar(molAdicionarAtomo(bx + 48, by, "NH2", false)); }
+  else if (tipo === "carbonila") {
+    const a = molAdicionarAtomo(bx + 48, by, "C", false); ligar(a);
+    molAdicionarLigacao(a, molAdicionarAtomo(bx + 96, by, "O", false), 2, false);
+  }
+  else if (tipo === "cooh") {
+    const a = molAdicionarAtomo(bx + 48, by, "C", false); ligar(a);
+    molAdicionarLigacao(a, molAdicionarAtomo(bx + 48, by - 48, "O", false), 2, false);
+    molAdicionarLigacao(a, molAdicionarAtomo(bx + 96, by, "OH", false), 1, false);
+  }
+  else if (tipo === "tripla") {
+    const a = molAdicionarAtomo(bx + 48, by, "C", false); ligar(a);
+    molAdicionarLigacao(a, molAdicionarAtomo(bx + 96, by, "C", false), 3, false);
+  }
+  MOL.selecionado = null;
+  molRender();
+}
+function molBaixar(nome, blob) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = nome;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function molCloneExportavel() {
+  const clone = $("mol-svg").cloneNode(true);
+  clone.setAttribute("xmlns", MOL_NS);
+  clone.setAttribute("width", String(MOL_LARGURA));
+  clone.setAttribute("height", String(MOL_ALTURA));
+  const fundo = document.createElementNS(MOL_NS, "rect");
+  fundo.setAttribute("x", "0"); fundo.setAttribute("y", "0");
+  fundo.setAttribute("width", String(MOL_LARGURA)); fundo.setAttribute("height", String(MOL_ALTURA));
+  fundo.setAttribute("fill", "#fff");
+  clone.insertBefore(fundo, clone.firstChild);
+  return clone;
+}
+function molMarcarBotoes(seletor, valor) {
+  document.querySelectorAll(seletor).forEach((b) => {
+    b.setAttribute("aria-pressed", String(b.dataset.molFerramenta === valor || b.dataset.molRotulo === valor));
+  });
+}
+document.querySelectorAll("[data-mol-ferramenta]").forEach((b) => {
+  b.onclick = () => { MOL.ferramenta = b.dataset.molFerramenta; MOL.selecionado = null; molMarcarBotoes("[data-mol-ferramenta]", MOL.ferramenta); molRender(); };
+});
+document.querySelectorAll("[data-mol-rotulo]").forEach((b) => {
+  b.onclick = () => { MOL.rotulo = b.dataset.molRotulo; MOL.ferramenta = "atomo"; molMarcarBotoes("[data-mol-ferramenta]", "atomo"); molMarcarBotoes("[data-mol-rotulo]", MOL.rotulo); };
+});
+document.querySelectorAll("[data-mol-modelo]").forEach((b) => {
+  b.onclick = () => {
+    const m = b.dataset.molModelo;
+    if (m === "benzeno") molAnel(6, [0, 2, 4]);
+    else if (m === "ciclo-hexano") molAnel(6, []);
+    else if (m === "ciclopentano") molAnel(5, []);
+    else molGrupo(m);
+  };
+});
+$("bq-abrir-editor").onclick = () => {
+  const painel = $("editor-estrutural");
+  painel.hidden = false;
+  if (!MOL.jaAbriu && !MOL.atomos.length) { MOL.jaAbriu = true; molAnel(6, [0, 2, 4]); }
+  molRender();
+  painel.scrollIntoView({ block: "start" });
+};
+$("mol-fechar").onclick = () => { $("editor-estrutural").hidden = true; };
+$("mol-desfazer").onclick = molDesfazer;
+$("mol-limpar").onclick = () => {
+  if (!MOL.atomos.length && !MOL.ligacoes.length) return;
+  if (!confirm("Apagar toda a estrutura?")) return;
+  molSalvarEstado();
+  MOL.atomos = []; MOL.ligacoes = []; MOL.selecionado = null;
+  molRender();
+};
+$("mol-baixar-svg").onclick = () => {
+  molBaixar("estrutura.svg", new Blob([new XMLSerializer().serializeToString(molCloneExportavel())], { type: "image/svg+xml" }));
+};
+$("mol-baixar-png").onclick = () => {
+  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(molCloneExportavel())], { type: "image/svg+xml" }));
+  const img = new Image();
+  img.onload = () => {
+    const cv = document.createElement("canvas");
+    cv.width = 1280; cv.height = 720;
+    const cx = cv.getContext("2d");
+    cx.fillStyle = "#fff"; cx.fillRect(0, 0, 1280, 720);
+    cx.drawImage(img, 0, 0, 1280, 720);
+    URL.revokeObjectURL(url);
+    cv.toBlob((b) => { if (b) molBaixar("estrutura.png", b); });
+  };
+  img.onerror = () => { URL.revokeObjectURL(url); alert("Não foi possível gerar o PNG. Tente baixar o SVG."); };
+  img.src = url;
+};
+let molArrastando = null;
+$("mol-svg").addEventListener("pointerdown", (e) => {
+  const p = molPonto(e);
+  const atomo = molAtomoPerto(p.x, p.y);
+  if (MOL.ferramenta === "selecionar" && atomo) {
+    molSalvarEstado();
+    molArrastando = atomo;
+    MOL.selecionado = { tipo: "atomo", id: atomo.id };
+    $("mol-svg").setPointerCapture(e.pointerId);
+    molRender();
+  }
+});
+$("mol-svg").addEventListener("pointermove", (e) => {
+  if (!molArrastando) return;
+  const p = molPonto(e);
+  molArrastando.x = Math.round(p.x / 12) * 12;
+  molArrastando.y = Math.round(p.y / 12) * 12;
+  molRender();
+});
+$("mol-svg").addEventListener("pointerup", () => { molArrastando = null; });
+$("mol-svg").addEventListener("click", (e) => {
+  if (molArrastando) return;
+  const p = molPonto(e);
+  const atomo = molAtomoPerto(p.x, p.y);
+  const lig = !atomo ? molLigacaoPerto(p.x, p.y) : null;
+  if (MOL.ferramenta === "apagar") {
+    if (atomo) molApagarAtomo(atomo);
+    else if (lig) molApagarLigacao(lig);
+  } else if (MOL.ferramenta === "ligacao") {
+    if (lig) { molSalvarEstado(); lig.ordem = lig.ordem % 3 + 1; }
+    else if (atomo) {
+      if (!MOL.selecionado || MOL.selecionado.tipo !== "atomo") MOL.selecionado = { tipo: "atomo", id: atomo.id };
+      else {
+        const outro = MOL.atomos.find((a) => a.id === MOL.selecionado.id);
+        if (outro && outro.id !== atomo.id) {
+          if (molLigacaoEntre(outro, atomo)) { molSalvarEstado(); molLigacaoEntre(outro, atomo).ordem = molLigacaoEntre(outro, atomo).ordem % 3 + 1; }
+          else molAdicionarLigacao(outro, atomo, 1);
+        }
+        MOL.selecionado = null;
+      }
+    }
+  } else if (MOL.ferramenta === "atomo") {
+    if (atomo) MOL.selecionado = { tipo: "atomo", id: atomo.id };
+    else if (MOL.selecionado && MOL.selecionado.tipo === "atomo") {
+      const base = MOL.atomos.find((a) => a.id === MOL.selecionado.id);
+      if (base) {
+        const novo = molAdicionarAtomo(p.x, p.y, MOL.rotulo);
+        molAdicionarLigacao(base, novo, 1);
+        MOL.selecionado = { tipo: "atomo", id: novo.id };
+      }
+    } else {
+      const novo = molAdicionarAtomo(p.x, p.y, MOL.rotulo);
+      MOL.selecionado = { tipo: "atomo", id: novo.id };
+    }
+  } else {
+    MOL.selecionado = atomo ? { tipo: "atomo", id: atomo.id } : lig ? { tipo: "ligacao", id: lig.id } : null;
+  }
+  molRender();
+});
+$("mol-svg").addEventListener("dblclick", (e) => {
+  const p = molPonto(e);
+  const atomo = molAtomoPerto(p.x, p.y);
+  if (!atomo) return;
+  const novo = (prompt("Rótulo do átomo (ex.: O, N, CH3):", atomo.rotulo) || "").trim();
+  if (!novo) return;
+  molSalvarEstado();
+  atomo.rotulo = novo;
+  molRender();
+});
+document.addEventListener("keydown", (e) => {
+  if ($("editor-estrutural").hidden || !MOL.selecionado) return;
+  if (e.target.matches("input, textarea, select")) return;
+  if (e.key !== "Delete" && e.key !== "Backspace") return;
+  e.preventDefault();
+  if (MOL.selecionado.tipo === "atomo") {
+    const a = MOL.atomos.find((x) => x.id === MOL.selecionado.id);
+    if (a) molApagarAtomo(a);
+  } else {
+    const l = MOL.ligacoes.find((x) => x.id === MOL.selecionado.id);
+    if (l) molApagarLigacao(l);
+  }
+  molRender();
+});
 
 function enviarParaGoogleForms(d) {
   if (!FORM_FORUM_ACTION || !FORM_FORUM_CAMPOS.duvida) return false;
