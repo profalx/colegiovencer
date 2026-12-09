@@ -89,6 +89,10 @@ select { display: block; width: 100%; font: inherit; color: inherit; padding: 9p
 .limpar-assuntos { background: none; border: 0; color: var(--texto-suave); cursor: pointer; font-size: .82rem; text-decoration: underline; padding: 2px 6px; }
 .limpar-assuntos:hover { color: var(--vermelho); }
 
+.oculta { opacity: .6; border-style: dashed; }
+.botao.sec { background: #fff; color: var(--azul-escuro); border: 1px solid var(--azul); }
+.botao.sec:hover { background: #E8F0FE; }
+
 @media (max-width: 560px) { .atalhos { grid-template-columns: 1fr 1fr; } }
 </style>
 </head>
@@ -197,6 +201,7 @@ select { display: block; width: 100%; font: inherit; color: inherit; padding: 9p
     <input id="filtro-forum" type="search" placeholder="Filtrar dúvidas por assunto ou palavra-chave..." aria-label="Filtrar dúvidas no fórum" style="width:100%;padding:10px 14px;border:1px solid var(--borda);border-radius:8px;margin:4px 0 16px;background:#fff;">
     <div id="lista-forum"></div>
     <p class="suave vazio" hidden>Ainda não há dúvidas publicadas para esta turma.</p>
+    <p class="suave" style="margin-top:32px;"><a href="#forum" id="modo-prof" hidden>Área do professor</a></p>
   </section>
 </main>
 
@@ -287,6 +292,10 @@ const FORM_FORUM_CAMPOS = {
 };
 
 /* FÓRUM DE EXEMPLO — usado somente se PLANILHA_FORUM estiver "" */
+/* PAINEL DO PROFESSOR — link da implantação do Apps Script (termina em /exec).
+   Com "" o link "Área do professor" não aparece. */
+const URL_PAINEL = "https://script.google.com/macros/s/AKfycbwujkPKGT_1zyufH6G6pVPZf7to_sLn-dTALf45IFfHOHWZ0fFKoOBmxq1_RN7daAYaMw/exec";
+
 const DUVIDAS = [
   { nome: "Mariana", texto: "Qual a diferença entre átomo e molécula?", resposta: "O átomo é a unidade que caracteriza um elemento. A molécula é um conjunto de átomos unidos por ligações covalentes, como H₂O." },
   { nome: "João", texto: "Gelo derretendo é um fenômeno químico?", resposta: "Não, é físico: a água muda de estado, mas continua sendo a mesma substância." }
@@ -814,30 +823,74 @@ function mostrarDuvida(d, noTopo = false) {
   } else {
     c.append(criar("p", "suave", "Enviada · Aguardando resposta do professor."));
   }
+  if (professor() && d.linha) controlesProf(c, d);
   marcarTurma(c, d.turma || "");
   c.dataset.buscaForum = limpar([d.assunto, d.texto, d.resposta, d.nome].filter(Boolean).join(" "));
   $("lista-forum")[noTopo ? "prepend" : "append"](c);
   indexar("forum", d.texto, (d.assunto || "") + " " + (d.resposta || "") + " " + (d.nome || ""), c);
 }
 
-function duvidasDaPlanilha(texto) {
-  const linhas = tabela(texto);
+function duvidasDaPlanilha(texto, todas = false) {
+  const linhas = tabela(texto).map((l, i) => ({ ...l, _linha: i + 2 }));   // número da linha na planilha
   const temColunaPublicar = linhas.some((l) => "publicar" in l && l.publicar !== "");
-  return linhas.filter((l) => {
-    const textoDuvida = l.duvida || l.pergunta || l.texto || "";
-    if (!textoDuvida) return false;
-    if (temColunaPublicar) {
-      const pub = limpar(l.publicar || "");
-      return pub === "sim" || pub === "s";
-    }
+  const publicada = (l) => {
+    if (temColunaPublicar) { const p = limpar(l.publicar || ""); return p === "sim" || p === "s"; }
     return Boolean(l.resposta);
-  }).map((l) => ({
+  };
+  return linhas.filter((l) => (l.duvida || l.pergunta || l.texto) && (todas || publicada(l))).map((l) => ({
     nome: l.nome || "",
     turma: l.turma || "",
     assunto: l.assunto || "",
     texto: l.duvida || l.pergunta || l.texto || "",
-    resposta: l.resposta || ""
+    resposta: l.resposta || "",
+    linha: l._linha,
+    publicado: publicada(l)
   }));
+}
+
+/* ---- Área do professor ---- */
+let senhaProf = "";
+try { senhaProf = sessionStorage.getItem("portal-prof") || ""; } catch (e) {}
+const professor = () => Boolean(senhaProf && URL_PAINEL);
+
+async function painel(dados) {
+  const r = await fetch(URL_PAINEL, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },   // evita pré-verificação (CORS)
+    body: JSON.stringify({ ...dados, senha: senhaProf })
+  });
+  return r.json();
+}
+
+function rotuloProf() {
+  $("modo-prof").textContent = professor() ? "Sair da área do professor" : "Área do professor";
+  $("subtitulo-forum").dataset.prof = professor() ? "1" : "";
+}
+
+function controlesProf(c, d) {
+  const estado = criar("p", "suave");
+  const botao = criar("button", "botao sec");
+  botao.type = "button";
+  const atualizar = () => {
+    c.classList.toggle("oculta", !d.publicado);
+    estado.textContent = d.publicado ? "● Visível para os alunos" : "○ Oculta dos alunos";
+    botao.textContent = d.publicado ? "Ocultar dos alunos" : "Publicar para os alunos";
+  };
+  botao.onclick = async () => {
+    botao.disabled = true;
+    try {
+      const r = await painel({ acao: "definir", linha: d.linha, duvida: d.texto, publicar: d.publicado ? "não" : "sim" });
+      if (!r.ok) throw new Error(r.erro);
+      d.publicado = !d.publicado;
+      atualizar();
+    } catch (e) {
+      console.error(e);
+      alert("Não foi possível alterar. Se acabou de editar a planilha, atualize a página e tente de novo.");
+    }
+    botao.disabled = false;
+  };
+  atualizar();
+  c.append(estado, botao);
 }
 
 function filtrarForumTexto() {
@@ -854,6 +907,8 @@ function filtrarForumTexto() {
 $("filtro-forum").addEventListener("input", filtrarForumTexto);
 
 async function carregarForum() {
+  $("modo-prof").hidden = !URL_PAINEL;
+  rotuloProf();
   $("lista-forum").textContent = "";
   if (!PLANILHA_FORUM) {
     DUVIDAS.forEach((d) => mostrarDuvida(d, false));
@@ -864,11 +919,11 @@ async function carregarForum() {
   }
   $("lista-forum").textContent = "Carregando dúvidas...";
   try {
-    const publicadas = duvidasDaPlanilha(await baixarCSV(PLANILHA_FORUM));
+    const publicadas = duvidasDaPlanilha(await baixarCSV(PLANILHA_FORUM), professor());
     $("lista-forum").textContent = "";
     publicadas.forEach((d) => mostrarDuvida(d, false));
     // Exibe no topo apenas neste navegador as dúvidas recém-enviadas que ainda não foram publicadas na planilha
-    duvidasLocais
+    if (!professor()) duvidasLocais
       .filter((n) => !publicadas.some((p) => limpar(p.texto) === limpar(n.texto)))
       .forEach((d) => mostrarDuvida(d, true));
     filtrar();
@@ -878,6 +933,29 @@ async function carregarForum() {
     $("lista-forum").textContent = "Não foi possível carregar o fórum. Atualize a página em alguns minutos.";
   }
 }
+
+$("modo-prof").onclick = async (ev) => {
+  ev.preventDefault();
+  if (professor()) {
+    senhaProf = "";
+    try { sessionStorage.removeItem("portal-prof"); } catch (e) {}
+    carregarForum();
+    return;
+  }
+  const digitada = prompt("Senha do professor:");
+  if (!digitada) return;
+  senhaProf = digitada;
+  try {
+    const r = await painel({ acao: "verificar" });
+    if (!r.ok) throw new Error(r.erro);
+    try { sessionStorage.setItem("portal-prof", senhaProf); } catch (e) {}
+  } catch (e) {
+    senhaProf = "";
+    alert("Senha incorreta ou painel indisponível.");
+    return;
+  }
+  carregarForum();
+};
 
 function enviarParaGoogleForms(d) {
   if (!FORM_FORUM_ACTION || !FORM_FORUM_CAMPOS.duvida) return false;
