@@ -312,7 +312,7 @@ form .alt input[type="text"] { margin-top: 0; flex: 1; }
 
   <section id="banco" class="secao" hidden>
     <h2>Área do professor</h2>
-    <p class="subtitulo">Adicione, edite e apague as questões de cada assunto.</p>
+    <p class="subtitulo">Gerencie as questões e lance as notas dos alunos.</p>
     <div id="banco-login" class="cartao" hidden>
       <p>Entre na área do professor para gerenciar as questões.</p>
       <button class="botao" id="banco-entrar" type="button">Entrar</button>
@@ -328,6 +328,39 @@ form .alt input[type="text"] { margin-top: 0; flex: 1; }
       </div>
       <div style="margin-bottom:16px;">
         <button class="botao sec" id="banco-ir-questoes" type="button">Banco de questões</button>
+        <button class="botao sec" id="notas-ir" type="button" style="margin-left:8px;">Lançamento de notas</button>
+      </div>
+      <div id="notas-painel" hidden>
+        <h3 style="margin-top:16px;">Lançamento de notas</h3>
+        <p class="suave">Cadastre as notas de cada aluno por etapa. O sistema calcula a nota da etapa, soma os pontos extras e arredonda para o 0,5 mais próximo. A nota calculada aparece no boletim do aluno.</p>
+        <label class="rot" for="notas-turma">Turma</label>
+        <select id="notas-turma"></select>
+        <label class="rot" for="notas-aluno">Aluno</label>
+        <select id="notas-aluno"></select>
+        <label class="rot" for="notas-etapa">Etapa</label>
+        <input id="notas-etapa" type="text" list="notas-etapas-lista" maxlength="50" placeholder="Ex.: 1ª Etapa" autocomplete="off">
+        <datalist id="notas-etapas-lista"></datalist>
+        <form id="notas-form" class="cartao" style="margin-top:16px;">
+          <h3 style="margin:0 0 8px;">Nova nota</h3>
+          <label class="rot" for="notas-avaliacao">Avaliação</label>
+          <input id="notas-avaliacao" type="text" maxlength="60" placeholder="Ex.: Prova 1, Trabalho, Participação" required>
+          <label class="rot" for="notas-valor">Nota (0 a 10)</label>
+          <input id="notas-valor" type="number" min="0" max="10" step="0.1" required>
+          <label class="rot" for="notas-tipo">Cálculo da etapa</label>
+          <select id="notas-tipo">
+            <option value="media">Média aritmética</option>
+            <option value="soma">Soma</option>
+            <option value="maior">Maior nota</option>
+          </select>
+          <label style="display:block; margin-top:12px;"><input type="checkbox" id="notas-extra"> Ponto extra (soma à nota da etapa, até 10,0)</label>
+          <button class="botao" type="submit" style="margin-top:12px;">Salvar nota</button>
+          <p class="suave" id="notas-aviso" aria-live="polite"></p>
+        </form>
+        <div style="margin-top:16px;">
+          <h3>Notas lançadas</h3>
+          <div id="notas-lista"></div>
+          <div id="notas-resultado" class="cartao" hidden style="margin-top:12px;"></div>
+        </div>
       </div>
       <label class="rot" for="banco-assunto" style="margin-top:0;">Assunto</label>
       <select id="banco-assunto"></select>
@@ -1435,6 +1468,193 @@ $("banco-ver-questoes").onclick = () => {
   if (questoesVisiveis()) ocultarQuestoesBanco();
   else mostrarQuestoesBanco();
 };
+
+/* ---- Lançamento de notas ---- */
+let notasAlunos = [];      // { nome, turma, email }
+let notasEtapas = [];
+let notasCarregado = false;
+let notasResultado = null; // último resultado carregado (lista + cálculo)
+
+const notasTipoRotulo = { media: "Média aritmética", soma: "Soma", maior: "Maior nota" };
+const formatarNota = (n) => String(Number(n).toFixed(1)).replace(".", ",");
+
+function notasAlunoAtual() {
+  const email = $("notas-aluno").value;
+  return notasAlunos.find((a) => a.email === email) || null;
+}
+function notasEtapaAtual() { return $("notas-etapa").value.trim(); }
+
+function notasAviso(texto, erro = false) {
+  $("notas-aviso").textContent = texto || "";
+  $("notas-aviso").style.color = erro ? "var(--vermelho)" : "";
+}
+
+async function chamarNotas(dados) {
+  try {
+    const r = await painel(dados);
+    if (!r.ok) throw new Error(r.erro === "senha" ? "Senha incorreta. Saia da área do professor e entre de novo." : (r.erro || "erro desconhecido"));
+    return r;
+  } catch (e) {
+    console.error(e);
+    notasAviso("Não foi possível concluir: " + e.message, true);
+    return null;
+  }
+}
+
+function preencherNotasAlunos() {
+  const turma = $("notas-turma").value;
+  const lista = notasAlunos.filter((a) => !turma || String(a.turma) === turma);
+  const menu = $("notas-aluno");
+  menu.textContent = "";
+  if (!lista.length) {
+    const vazio = criar("option", "", "Nenhum aluno nesta turma");
+    vazio.value = "";
+    menu.append(vazio);
+    $("notas-lista").textContent = "";
+    $("notas-resultado").hidden = true;
+    notasResultado = null;
+    return;
+  }
+  lista.forEach((a) => {
+    const o = criar("option", "", `${a.nome} (${TURMAS[a.turma] || a.turma})`);
+    o.value = a.email;
+    menu.append(o);
+  });
+  carregarNotas();
+}
+
+async function carregarNotasPainel() {
+  $("notas-painel").hidden = false;
+  $("notas-ir").textContent = "Ocultar lançamento de notas";
+  $("notas-painel").scrollIntoView({ block: "start" });
+  if (notasCarregado) return;
+  notasAviso("Carregando alunos...");
+  const r = await chamarNotas({ acao: "notaAlunos" });
+  if (!r) return;
+  notasAlunos = r.alunos || [];
+  notasEtapas = r.etapas || [];
+  const turmas = [...new Set(notasAlunos.map((a) => a.turma))].filter(Boolean);
+  const menuT = $("notas-turma");
+  menuT.textContent = "";
+  const todas = criar("option", "", "Todas as turmas");
+  todas.value = "";
+  menuT.append(todas);
+  turmas.forEach((t) => {
+    const o = criar("option", "", TURMAS[t] || t);
+    o.value = t;
+    menuT.append(o);
+  });
+  const lista = $("notas-etapas-lista");
+  lista.textContent = "";
+  notasEtapas.forEach((e) => {
+    const o = criar("option", "", e);
+    o.value = e;
+    lista.append(o);
+  });
+  if (notasEtapas.length) $("notas-etapa").value = notasEtapas[0];
+  notasCarregado = true;
+  preencherNotasAlunos();
+  notasAviso(notasAlunos.length ? "" : "Nenhum aluno cadastrado ainda.");
+}
+
+$("notas-ir").onclick = () => {
+  if ($("notas-painel").hidden) carregarNotasPainel();
+  else {
+    $("notas-painel").hidden = true;
+    $("notas-ir").textContent = "Lançamento de notas";
+  }
+};
+$("notas-turma").addEventListener("change", preencherNotasAlunos);
+$("notas-aluno").addEventListener("change", carregarNotas);
+$("notas-etapa").addEventListener("change", carregarNotas);
+
+async function carregarNotas() {
+  const a = notasAlunoAtual();
+  const etapa = notasEtapaAtual();
+  $("notas-lista").textContent = "";
+  $("notas-resultado").hidden = true;
+  notasResultado = null;
+  if (!a || !etapa) {
+    if (a && !etapa) $("notas-lista").append(criar("p", "suave", "Digite a etapa acima para ver as notas."));
+    return;
+  }
+  $("notas-lista").append(criar("p", "suave", "Carregando..."));
+  const r = await chamarNotas({ acao: "notaListar", email: a.email, etapa });
+  if (!r) return;
+  mostrarNotas(r);
+}
+
+function mostrarNotas(r) {
+  notasResultado = r;
+  const area = $("notas-lista");
+  area.textContent = "";
+  $("notas-tipo").value = r.tipo || "media";
+  if (!r.notas.length) {
+    area.append(criar("p", "suave", "Ainda não há notas nesta etapa."));
+  } else {
+    r.notas.forEach((n) => {
+      const c = criar("article", "cartao");
+      c.append(criar("h4", "", `${n.avaliacao} — ${formatarNota(n.valor)}${n.extra ? " (ponto extra)" : ""}`));
+      const b = criar("button", "botao sec", "Apagar");
+      b.type = "button";
+      b.onclick = async () => {
+        if (!confirm(`Apagar a nota "${n.avaliacao}" (${formatarNota(n.valor)})?`)) return;
+        const a = notasAlunoAtual();
+        const rr = await chamarNotas({ acao: "notaApagar", linha: n.linha, email: a.email, etapa: notasEtapaAtual() });
+        if (rr) mostrarNotas(rr);
+      };
+      c.append(b);
+      area.append(c);
+    });
+  }
+  const res = $("notas-resultado");
+  if (r.final === null || r.final === undefined) {
+    res.hidden = true;
+    return;
+  }
+  res.hidden = false;
+  res.textContent = "";
+  res.append(criar("h3", "", `Nota da ${notasEtapaAtual()}: ${formatarNota(r.final)}`));
+  const detalhe = [];
+  if (r.qtd) detalhe.push(`${notasTipoRotulo[r.tipo] || r.tipo} das notas: ${formatarNota(r.base)}`);
+  if (r.extras) detalhe.push(`pontos extras: +${formatarNota(r.extras)}`);
+  detalhe.push("arredondada para o 0,5 mais próximo, até 10,0");
+  res.append(criar("p", "suave", detalhe.join(" · ") + "."));
+  res.append(criar("p", "suave", "Esta nota já aparece no boletim do aluno."));
+}
+
+$("notas-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const a = notasAlunoAtual();
+  const etapa = notasEtapaAtual();
+  if (!a) return notasAviso("Escolha o aluno.", true);
+  if (!etapa) return notasAviso("Informe a etapa.", true);
+  const valor = Number(String($("notas-valor").value).replace(",", "."));
+  if (isNaN(valor) || valor < 0 || valor > 10) return notasAviso("A nota deve estar entre 0 e 10.", true);
+  notasAviso("Salvando...");
+  const r = await chamarNotas({
+    acao: "notaSalvar",
+    email: a.email, etapa,
+    avaliacao: $("notas-avaliacao").value.trim(),
+    valor,
+    tipo: $("notas-tipo").value,
+    extra: $("notas-extra").checked
+  });
+  if (!r) return;
+  $("notas-avaliacao").value = "";
+  $("notas-valor").value = "";
+  $("notas-extra").checked = false;
+  notasAviso("Nota salva.");
+  mostrarNotas(r);
+});
+
+$("notas-tipo").addEventListener("change", async () => {
+  const a = notasAlunoAtual();
+  const etapa = notasEtapaAtual();
+  if (!a || !etapa || !notasResultado || !notasResultado.notas.length) return;
+  const r = await chamarNotas({ acao: "notaTipo", email: a.email, etapa, tipo: $("notas-tipo").value });
+  if (r) mostrarNotas(r);
+});
 
 async function lerAssuntoBanco() {
   limparFormBanco();
