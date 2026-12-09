@@ -261,7 +261,7 @@ form .alt input[type="text"] { margin-top: 0; flex: 1; }
         </form>
         <div id="editor-estrutural" class="cartao" hidden style="margin-top:16px;">
           <h3 style="margin:0 0 4px;">Editor de fórmulas estruturais</h3>
-          <p class="suave">Monte a estrutura da questão: escolha <strong>Átomo</strong>, clique no quadro para colocar o primeiro átomo e clique de novo em outro lugar para ligar o próximo a ele. Com <strong>Ligação</strong>, clique em dois átomos para ligá-los (clique numa ligação para mudar simples → dupla → tripla). Com <strong>Selecionar</strong>, arraste um átomo para mover. Depois clique em <strong>Inserir no enunciado</strong> para colocar a estrutura direto na questão, sem precisar subir arquivo nenhum. Se preferir, também dá para baixar a imagem e usar o campo <strong>Imagem</strong>.</p>
+          <p class="suave">Monte a estrutura da questão: escolha <strong>Átomo</strong>, clique no quadro para colocar o primeiro átomo e clique de novo para ligar o próximo a ele (a ligação sai alinhada: vertical, horizontal ou diagonal). Com <strong>Ligação</strong>, clique em dois átomos para ligá-los (clique numa ligação para mudar simples → dupla → tripla). Com <strong>Selecionar</strong>, arraste um átomo para mover. Depois clique em <strong>Inserir no enunciado</strong> para colocar a estrutura direto na questão, sem precisar subir arquivo nenhum. Se preferir, também dá para baixar a imagem e usar o campo <strong>Imagem</strong>.</p>
           <div class="mol-ferramentas" role="toolbar" aria-label="Ferramentas do editor">
             <button type="button" data-mol-ferramenta="selecionar">Selecionar</button>
             <button type="button" data-mol-ferramenta="atomo" aria-pressed="true">Átomo</button>
@@ -1491,6 +1491,78 @@ function molLigacaoPerto(x, y) {
   });
   return melhor;
 }
+/* Junta os segmentos do esqueleto em caminhos: aneis fechados primeiro,
+   depois cadeias. Cada caminho vira um unico <path>, com as juntas em
+   esquadro, sem ponta arredondada nos vertices. */
+function molAcharCaminho(inicio, fim, usado, adj, arestaProibida) {
+  const visitados = new Set([inicio]);
+  function dfs(u) {
+    if (u === fim) return { nos: [u], arestas: [] };
+    for (const e of adj.get(u) || []) {
+      if (e.i === arestaProibida || usado.has(e.i) || visitados.has(e.v)) continue;
+      visitados.add(e.v);
+      const r = dfs(e.v);
+      if (r) return { nos: [u, ...r.nos], arestas: [e.i, ...r.arestas] };
+      visitados.delete(e.v);
+    }
+    return null;
+  }
+  return dfs(inicio);
+}
+function molCaminhos(segmentos) {
+  const adj = new Map();
+  const porId = {};
+  segmentos.forEach((s, i) => {
+    porId[s.a.id] = s.a; porId[s.b.id] = s.b;
+    const add = (u, v) => { if (!adj.has(u)) adj.set(u, []); adj.get(u).push({ v, i }); };
+    add(s.a.id, s.b.id); add(s.b.id, s.a.id);
+  });
+  const usado = new Set();
+  const caminhos = [];
+  // 1) Aneis: para cada aresta nao usada, procura um caminho de volta.
+  let achou = true;
+  while (achou) {
+    achou = false;
+    aneis:
+    for (const [u, viz] of adj) {
+      for (const e of viz) {
+        if (usado.has(e.i)) continue;
+        const caminho = molAcharCaminho(e.v, u, usado, adj, e.i);
+        if (!caminho) continue;
+        const nos = [u, ...caminho.nos.slice(0, -1)];
+        caminho.arestas.forEach((i) => usado.add(i));
+        usado.add(e.i);
+        caminhos.push({ pts: nos.map((id) => porId[id]), fechado: true });
+        achou = true;
+        break aneis;
+      }
+    }
+  }
+  // 2) Cadeias: caminha a partir de cada aresta restante, nos dois sentidos.
+  segmentos.forEach((s, i) => {
+    if (usado.has(i)) return;
+    usado.add(i);
+    const pts = [s.a, s.b];
+    let atual = s.b.id, anterior = s.a.id;
+    while (true) {
+      const e = (adj.get(atual) || []).find((x) => !usado.has(x.i) && x.v !== anterior);
+      if (!e) break;
+      usado.add(e.i);
+      anterior = atual; atual = e.v;
+      pts.push(porId[atual]);
+    }
+    atual = s.a.id; anterior = s.b.id;
+    while (true) {
+      const e = (adj.get(atual) || []).find((x) => !usado.has(x.i) && x.v !== anterior);
+      if (!e) break;
+      usado.add(e.i);
+      anterior = atual; atual = e.v;
+      pts.unshift(porId[atual]);
+    }
+    caminhos.push({ pts, fechado: false });
+  });
+  return caminhos;
+}
 function molDesenhar(svg, atomos, ligacoes, selecionado, interativo = true) {
   svg.textContent = "";
   const porId = Object.fromEntries(atomos.map((a) => [a.id, a]));
@@ -1500,30 +1572,38 @@ function molDesenhar(svg, atomos, ligacoes, selecionado, interativo = true) {
     ? { x: atomos.reduce((s, a) => s + a.x, 0) / atomos.length,
         y: atomos.reduce((s, a) => s + a.y, 0) / atomos.length }
     : null;
+  // Esqueleto: as ligacoes principais viram caminhos; as linhas
+  // secundarias (2a linha da dupla, externas da tripla) ficam separadas.
+  const extras = [];
+  const segmentos = [];
   ligacoes.forEach((l) => {
     const a = porId[l.a], b = porId[l.b];
     if (!a || !b) return;
+    segmentos.push({ a, b });
     const dx = b.x - a.x, dy = b.y - a.y, n = Math.hypot(dx, dy) || 1;
     const px = -dy / n, py = dx / n;
     if (l.ordem === 2) {
-      // Linha principal no eixo da ligacao.
-      svg.append(molEl("line", { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: "#202124", "stroke-width": 2.5, "stroke-linecap": "round" }));
       // Segunda linha paralela, deslocada para dentro e mais curta nas pontas.
       const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
       let sx = px, sy = py;
       if (centro && (centro.x - mx) * px + (centro.y - my) * py < 0) { sx = -px; sy = -py; }
       const enc = 0.16;
-      svg.append(molEl("line", {
+      extras.push({
         x1: a.x + dx * enc + sx * 5, y1: a.y + dy * enc + sy * 5,
-        x2: b.x - dx * enc + sx * 5, y2: b.y - dy * enc + sy * 5,
-        stroke: "#202124", "stroke-width": 2.5, "stroke-linecap": "butt"
+        x2: b.x - dx * enc + sx * 5, y2: b.y - dy * enc + sy * 5
+      });
+    } else if (l.ordem === 3) {
+      [-5, 5].forEach((d) => extras.push({
+        x1: a.x + px * d, y1: a.y + py * d, x2: b.x + px * d, y2: b.y + py * d
       }));
-      return;
     }
-    const desloc = l.ordem === 1 ? [0] : [-5, 0, 5];
-    desloc.forEach((d) => {
-      svg.append(molEl("line", { x1: a.x + px * d, y1: a.y + py * d, x2: b.x + px * d, y2: b.y + py * d, stroke: "#202124", "stroke-width": 2.5, "stroke-linecap": "round" }));
-    });
+  });
+  molCaminhos(segmentos).forEach((c) => {
+    const d = c.pts.map((p, i) => (i === 0 ? "M" : "L") + p.x + " " + p.y).join(" ") + (c.fechado ? " Z" : "");
+    svg.append(molEl("path", { d, fill: "none", stroke: "#202124", "stroke-width": 2.5, "stroke-linejoin": "miter", "stroke-linecap": "butt" }));
+  });
+  extras.forEach((e) => {
+    svg.append(molEl("line", { x1: e.x1, y1: e.y1, x2: e.x2, y2: e.y2, stroke: "#202124", "stroke-width": 2.5, "stroke-linecap": "butt" }));
   });
   atomos.forEach((a) => {
     const temLigacao = ligacoes.some((l) => l.a === a.id || l.b === a.id);
@@ -1609,30 +1689,44 @@ function molAncorar() {
     ? MOL.atomos.find((a) => a.id === MOL.selecionado.id) : null;
   return sel || { x: 320, y: 180, id: null };
 }
+function molDirecaoSaida(base) {
+  // Direcao do atomo para fora da molecula: a hidroxila no vertice de
+  // cima do benzeno sai para cima, nao para o lado.
+  if (!MOL.atomos.length) return { x: 1, y: 0 };
+  const cx = MOL.atomos.reduce((s, a) => s + a.x, 0) / MOL.atomos.length;
+  const cy = MOL.atomos.reduce((s, a) => s + a.y, 0) / MOL.atomos.length;
+  const dx = base.x - cx, dy = base.y - cy;
+  const n = Math.hypot(dx, dy);
+  if (n < 1) return { x: 1, y: 0 };
+  return { x: dx / n, y: dy / n };
+}
 function molGrupo(tipo) {
   molSalvarEstado();
   const base = molAncorar();
-  const bx = base.x, by = base.y;
+  const d = molDirecaoSaida(base);
+  const px = -d.y, py = d.x;
+  const em = (dist, perp) => ({ x: Math.round(base.x + d.x * dist + px * (perp || 0)), y: Math.round(base.y + d.y * dist + py * (perp || 0)) });
+  const por = (pos, rotulo) => molAdicionarAtomo(pos.x, pos.y, rotulo, false);
   const ligar = (a) => { if (base.id) molAdicionarLigacao(base, a, 1, false); };
-  if (tipo === "metil") { ligar(molAdicionarAtomo(bx + 48, by, "CH3", false)); }
+  if (tipo === "metil") { ligar(por(em(48), "CH3")); }
   else if (tipo === "etil") {
-    const a = molAdicionarAtomo(bx + 48, by, "CH2", false); ligar(a);
-    molAdicionarLigacao(a, molAdicionarAtomo(bx + 96, by, "CH3", false), 1, false);
+    const a = por(em(48), "CH2"); ligar(a);
+    molAdicionarLigacao(a, por(em(96), "CH3"), 1, false);
   }
-  else if (tipo === "oh") { ligar(molAdicionarAtomo(bx + 48, by, "OH", false)); }
-  else if (tipo === "nh2") { ligar(molAdicionarAtomo(bx + 48, by, "NH2", false)); }
+  else if (tipo === "oh") { ligar(por(em(48), "OH")); }
+  else if (tipo === "nh2") { ligar(por(em(48), "NH2")); }
   else if (tipo === "carbonila") {
-    const a = molAdicionarAtomo(bx + 48, by, "C", false); ligar(a);
-    molAdicionarLigacao(a, molAdicionarAtomo(bx + 96, by, "O", false), 2, false);
+    const a = por(em(48), "C"); ligar(a);
+    molAdicionarLigacao(a, por(em(96), "O"), 2, false);
   }
   else if (tipo === "cooh") {
-    const a = molAdicionarAtomo(bx + 48, by, "C", false); ligar(a);
-    molAdicionarLigacao(a, molAdicionarAtomo(bx + 48, by - 48, "O", false), 2, false);
-    molAdicionarLigacao(a, molAdicionarAtomo(bx + 96, by, "OH", false), 1, false);
+    const a = por(em(48), "C"); ligar(a);
+    molAdicionarLigacao(a, por(em(48, 48), "O"), 2, false);
+    molAdicionarLigacao(a, por(em(96), "OH"), 1, false);
   }
   else if (tipo === "tripla") {
-    const a = molAdicionarAtomo(bx + 48, by, "C", false); ligar(a);
-    molAdicionarLigacao(a, molAdicionarAtomo(bx + 96, by, "C", false), 3, false);
+    const a = por(em(48), "C"); ligar(a);
+    molAdicionarLigacao(a, por(em(96), "C"), 3, false);
   }
   MOL.selecionado = null;
   molRender();
@@ -1757,6 +1851,15 @@ $("mol-svg").addEventListener("pointermove", (e) => {
   molRender();
 });
 $("mol-svg").addEventListener("pointerup", () => { molArrastando = null; });
+/* Posicao do novo atomo ligado a base: na direcao clicada, arredondada
+   para multiplos de 30 graus e a 48 px da base. Assim a hidroxila sai
+   na vertical em cima do benzeno, e nao torta. */
+function molPosicaoLigada(base, p) {
+  const ang = Math.atan2(p.y - base.y, p.x - base.x);
+  const passo = Math.PI / 6;
+  const a = Math.round(ang / passo) * passo;
+  return { x: Math.round(base.x + 48 * Math.cos(a)), y: Math.round(base.y + 48 * Math.sin(a)) };
+}
 $("mol-svg").addEventListener("click", (e) => {
   if (molArrastando) return;
   const p = molPonto(e);
@@ -1783,9 +1886,16 @@ $("mol-svg").addEventListener("click", (e) => {
     else if (MOL.selecionado && MOL.selecionado.tipo === "atomo") {
       const base = MOL.atomos.find((a) => a.id === MOL.selecionado.id);
       if (base) {
-        const novo = molAdicionarAtomo(p.x, p.y, MOL.rotulo);
-        molAdicionarLigacao(base, novo, 1);
-        MOL.selecionado = { tipo: "atomo", id: novo.id };
+        const pos = molPosicaoLigada(base, p);
+        const existente = molAtomoPerto(pos.x, pos.y, 10);
+        if (existente && existente.id !== base.id) {
+          molAdicionarLigacao(base, existente, 1);
+          MOL.selecionado = { tipo: "atomo", id: existente.id };
+        } else {
+          const novo = molAdicionarAtomo(pos.x, pos.y, MOL.rotulo);
+          molAdicionarLigacao(base, novo, 1);
+          MOL.selecionado = { tipo: "atomo", id: novo.id };
+        }
       }
     } else {
       const novo = molAdicionarAtomo(p.x, p.y, MOL.rotulo);
