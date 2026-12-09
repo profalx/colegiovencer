@@ -2734,6 +2734,13 @@ $("aluno-ver-boletim").onclick = async () => {
       const linha = criar("p", "", "");
       linha.append(criar("strong", "", it.rotulo + ": "), document.createTextNode(String(it.valor)));
       area.append(linha);
+      const det = (r.detalhes && r.detalhes[it.rotulo]) || [];
+      det.forEach((n) => {
+        const item = criar("p", "suave", "");
+        item.style.margin = "2px 0 2px 16px";
+        item.append(document.createTextNode(`${n.avaliacao}: ${formatarNota(n.valor)}${n.extra ? " (ponto extra)" : ""}`));
+        area.append(item);
+      });
     });
   } catch (e) {
     $("aluno-boletim-conteudo").textContent = e.message || "Não foi possível carregar o boletim.";
