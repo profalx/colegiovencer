@@ -128,6 +128,7 @@ form .alt input[type="text"] { margin-top: 0; flex: 1; }
     <a href="#forum">Fórum</a>
     <a href="#aluno">Área do aluno</a>
     <a href="#banco">Área do professor</a>
+    <a href="#questoes" id="menu-questoes" hidden>Banco de questões</a>
     <a href="#notas" id="menu-notas" hidden>Lançamento de notas</a>
   </nav>
 </header>
@@ -328,9 +329,27 @@ form .alt input[type="text"] { margin-top: 0; flex: 1; }
         </div>
       </div>
       <div style="margin-bottom:16px;">
-        <button class="botao sec" id="banco-ir-questoes" type="button">Banco de questões</button>
-        <a class="botao sec" href="#notas" style="margin-left:8px;">Lançamento de notas</a>
+        <label class="rot" for="banco-ir">Para onde você quer ir?</label>
+        <select id="banco-ir">
+          <option value="">Escolha...</option>
+          <option value="forum">Fórum</option>
+          <option value="questoes">Banco de questões</option>
+          <option value="notas">Lançamento de notas</option>
+        </select>
       </div>
+        <p class="suave" style="margin-top:24px;"><a href="#" id="banco-sair">Sair da área do professor</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section id="questoes" class="secao" hidden>
+    <h2>Banco de questões</h2>
+    <p class="subtitulo">Crie e gerencie as questões das aulas.</p>
+    <div id="questoes-login" class="cartao" hidden>
+      <p>Para gerenciar as questões, faça login na Área do professor.</p>
+      <a class="botao" href="#banco">Ir para a Área do professor</a>
+    </div>
+    <div id="questoes-painel" hidden>
       <label class="rot" for="banco-assunto" style="margin-top:0;">Assunto</label>
       <select id="banco-assunto"></select>
       <button class="botao sec" id="banco-novo-assunto" type="button" style="margin-top:0;">+ Novo assunto</button>
@@ -416,9 +435,8 @@ form .alt input[type="text"] { margin-top: 0; flex: 1; }
           <h3 style="margin-top:16px;">Questões deste assunto</h3>
           <div id="banco-lista"></div>
         </div>
-        <p class="suave" style="margin-top:24px;"><a href="#" id="banco-sair">Sair da área do professor</a></p>
-      </div>
     </div>
+    <p style="margin-top:16px;"><a href="#banco">← Voltar para a Área do professor</a></p>
   </section>
 
   <section id="notas" class="secao" hidden>
@@ -1177,6 +1195,7 @@ async function painel(dados) {
 
 function rotuloProf() {
   $("subtitulo-forum").dataset.prof = professor() ? "1" : "";
+  $("menu-questoes").hidden = !professor();
   $("menu-notas").hidden = !professor();
 }
 
@@ -1368,10 +1387,11 @@ async function carregarAvisosForum() {
   }
 }
 $("banco-avisos-atualizar").onclick = carregarAvisosForum;
-$("banco-ir-questoes").onclick = () => {
-  $("banco-assunto").scrollIntoView({ block: "start" });
-  $("banco-assunto").focus({ preventScroll: true });
-};
+$("banco-ir").addEventListener("change", () => {
+  const destino = $("banco-ir").value;
+  $("banco-ir").value = "";
+  if (destino) location.hash = "#" + destino;
+});
 
 // Pede a senha e confere no painel. Devolve true se estiver correta.
 async function pedirSenha() {
@@ -1432,8 +1452,16 @@ function abrirBanco() {
   const logado = professor();
   $("banco-login").hidden = logado;
   $("banco-painel").hidden = !logado;
-  if (logado && !bancoAssuntos.length) carregarAssuntosBanco();
   if (logado) carregarAvisosForum();
+}
+
+// Mostra a página do banco de questões: o painel, se o professor
+// estiver logado, ou o aviso de login, se não estiver.
+function abrirQuestoes() {
+  const logado = professor();
+  $("questoes-login").hidden = logado;
+  $("questoes-painel").hidden = !logado;
+  if (logado && !bancoAssuntos.length) carregarAssuntosBanco();
 }
 $("banco-entrar").onclick = async () => {
   if (await pedirSenha()) { rotuloProf(); abrirBanco(); }
@@ -2869,11 +2897,12 @@ atualizarAreaAluno();
 /* ---- Navegação entre seções ---- */
 function navegar() {
   let alvo = location.hash.slice(1) || "inicio";
-  if (!["inicio", "aulas", "exercicios", "tarefas", "forum", "aluno", "banco", "notas"].includes(alvo)) alvo = "inicio";
+  if (!["inicio", "aulas", "exercicios", "tarefas", "forum", "aluno", "banco", "questoes", "notas"].includes(alvo)) alvo = "inicio";
   // Ao sair da página das aulas, pausa os vídeos: o site é de página única
   // e o iframe ficaria tocando escondido se não fosse pausado.
   if (alvo !== "aulas") pausarVideos();
   if (alvo === "banco") abrirBanco();
+  if (alvo === "questoes") abrirQuestoes();
   if (alvo === "notas") abrirNotas();
   if (alvo === "aluno") atualizarAreaAluno();
   rotuloProf(); // atualiza também o link "Lançamento de notas" no menu
