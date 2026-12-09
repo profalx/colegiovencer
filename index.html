@@ -261,7 +261,7 @@ form .alt input[type="text"] { margin-top: 0; flex: 1; }
         </form>
         <div id="editor-estrutural" class="cartao" hidden style="margin-top:16px;">
           <h3 style="margin:0 0 4px;">Editor de fórmulas estruturais</h3>
-          <p class="suave">Monte a estrutura da questão: escolha <strong>Átomo</strong>, clique no quadro para colocar o primeiro átomo e clique de novo para ligar o próximo a ele (a ligação sai alinhada: vertical, horizontal ou diagonal). Com <strong>Ligação</strong>, clique em dois átomos para ligá-los (clique numa ligação para mudar simples → dupla → tripla). Com <strong>Selecionar</strong>, arraste um átomo para mover. Depois clique em <strong>Inserir no enunciado</strong> para colocar a estrutura direto na questão, sem precisar subir arquivo nenhum. Se preferir, também dá para baixar a imagem e usar o campo <strong>Imagem</strong>.</p>
+          <p class="suave">Monte a estrutura da questão: escolha <strong>Átomo</strong>, clique no quadro para colocar o primeiro átomo e clique de novo para ligar o próximo a ele (a ligação sai alinhada: vertical, horizontal ou diagonal). Com <strong>Ligação</strong>, clique em dois átomos para ligá-los (clique numa ligação para mudar simples → dupla → tripla). Com <strong>Selecionar</strong>, arraste um átomo para mover — e arraste um grupo como a OH para girá-lo ao redor do carbono até alinhar. Depois clique em <strong>Inserir no enunciado</strong> para colocar a estrutura direto na questão, sem precisar subir arquivo nenhum. Se preferir, também dá para baixar a imagem e usar o campo <strong>Imagem</strong>.</p>
           <div class="mol-ferramentas" role="toolbar" aria-label="Ferramentas do editor">
             <button type="button" data-mol-ferramenta="selecionar">Selecionar</button>
             <button type="button" data-mol-ferramenta="atomo" aria-pressed="true">Átomo</button>
@@ -1690,15 +1690,29 @@ function molAncorar() {
   return sel || { x: 320, y: 180, id: null };
 }
 function molDirecaoSaida(base) {
-  // Direcao do atomo para fora da molecula: a hidroxila no vertice de
-  // cima do benzeno sai para cima, nao para o lado.
+  // Direcao para fora do vertice: oposta a soma das direcoes para os
+  // vizinhos ligados a base. No vertice de cima do benzeno, os dois
+  // vizinhos puxam para baixo, entao a saida e para cima, na vertical,
+  // mesmo que o anel tenha sido desenhado a mao e nao seja simetrico.
+  const vizinhos = MOL.ligacoes
+    .filter((l) => l.a === base.id || l.b === base.id)
+    .map((l) => MOL.atomos.find((a) => a.id === (l.a === base.id ? l.b : l.a)))
+    .filter(Boolean);
+  let sx = 0, sy = 0;
+  vizinhos.forEach((v) => {
+    const dx = v.x - base.x, dy = v.y - base.y;
+    const n = Math.hypot(dx, dy) || 1;
+    sx += dx / n; sy += dy / n;
+  });
+  const n = Math.hypot(sx, sy);
+  if (n > 0.01) return { x: -sx / n, y: -sy / n };
   if (!MOL.atomos.length) return { x: 1, y: 0 };
   const cx = MOL.atomos.reduce((s, a) => s + a.x, 0) / MOL.atomos.length;
   const cy = MOL.atomos.reduce((s, a) => s + a.y, 0) / MOL.atomos.length;
   const dx = base.x - cx, dy = base.y - cy;
-  const n = Math.hypot(dx, dy);
-  if (n < 1) return { x: 1, y: 0 };
-  return { x: dx / n, y: dy / n };
+  const m = Math.hypot(dx, dy);
+  if (m < 1) return { x: 1, y: 0 };
+  return { x: dx / m, y: dy / m };
 }
 function molGrupo(tipo) {
   molSalvarEstado();
@@ -1831,13 +1845,38 @@ $("mol-baixar-png").onclick = () => {
   img.onerror = () => { URL.revokeObjectURL(url); alert("Não foi possível gerar o PNG. Tente baixar o SVG."); };
   img.src = url;
 };
+/* Encaixa o angulo no multiplo de 30 graus mais proximo, mas so quando
+   ja esta perto dele (tolerancia em graus). Fora disso, o angulo fica
+   livre, como o usuario clicou ou arrastou. */
+function molAnguloEncaixado(ang, toleranciaGraus) {
+  const passo = Math.PI / 6;
+  const perto = Math.round(ang / passo) * passo;
+  return Math.abs(ang - perto) <= (toleranciaGraus * Math.PI / 180) ? perto : ang;
+}
+function molPontoLivre(evt) {
+  const svg = $("mol-svg");
+  const r = svg.getBoundingClientRect();
+  return {
+    x: (evt.clientX - r.left) * MOL_LARGURA / r.width,
+    y: (evt.clientY - r.top) * MOL_ALTURA / r.height
+  };
+}
 let molArrastando = null;
 $("mol-svg").addEventListener("pointerdown", (e) => {
   const p = molPonto(e);
   const atomo = molAtomoPerto(p.x, p.y);
   if (MOL.ferramenta === "selecionar" && atomo) {
     molSalvarEstado();
-    molArrastando = atomo;
+    const vizinhos = MOL.ligacoes.filter((l) => l.a === atomo.id || l.b === atomo.id);
+    if (vizinhos.length === 1) {
+      // Grupo terminal (ex.: OH): arrastar gira ao redor do carbono,
+      // mantendo o comprimento da ligacao.
+      const l = vizinhos[0];
+      const base = MOL.atomos.find((a) => a.id === (l.a === atomo.id ? l.b : l.a));
+      molArrastando = { atomo, modo: "girar", base, dist: Math.hypot(atomo.x - base.x, atomo.y - base.y) };
+    } else {
+      molArrastando = { atomo, modo: "mover" };
+    }
     MOL.selecionado = { tipo: "atomo", id: atomo.id };
     $("mol-svg").setPointerCapture(e.pointerId);
     molRender();
@@ -1845,20 +1884,26 @@ $("mol-svg").addEventListener("pointerdown", (e) => {
 });
 $("mol-svg").addEventListener("pointermove", (e) => {
   if (!molArrastando) return;
-  const p = molPonto(e);
-  molArrastando.x = Math.round(p.x / 12) * 12;
-  molArrastando.y = Math.round(p.y / 12) * 12;
+  if (molArrastando.modo === "girar") {
+    const p = molPontoLivre(e);
+    const base = molArrastando.base;
+    const ang = molAnguloEncaixado(Math.atan2(p.y - base.y, p.x - base.x), 7);
+    molArrastando.atomo.x = Math.round(base.x + molArrastando.dist * Math.cos(ang));
+    molArrastando.atomo.y = Math.round(base.y + molArrastando.dist * Math.sin(ang));
+  } else {
+    const p = molPonto(e);
+    molArrastando.atomo.x = Math.round(p.x / 12) * 12;
+    molArrastando.atomo.y = Math.round(p.y / 12) * 12;
+  }
   molRender();
 });
 $("mol-svg").addEventListener("pointerup", () => { molArrastando = null; });
-/* Posicao do novo atomo ligado a base: na direcao clicada, arredondada
-   para multiplos de 30 graus e a 48 px da base. Assim a hidroxila sai
-   na vertical em cima do benzeno, e nao torta. */
+/* Posicao do novo atomo ligado a base: na direcao clicada, a 48 px da
+   base, com um pequeno encaixe quando o clique ja esta perto da
+   vertical, da horizontal ou de uma diagonal. */
 function molPosicaoLigada(base, p) {
-  const ang = Math.atan2(p.y - base.y, p.x - base.x);
-  const passo = Math.PI / 6;
-  const a = Math.round(ang / passo) * passo;
-  return { x: Math.round(base.x + 48 * Math.cos(a)), y: Math.round(base.y + 48 * Math.sin(a)) };
+  const ang = molAnguloEncaixado(Math.atan2(p.y - base.y, p.x - base.x), 12);
+  return { x: Math.round(base.x + 48 * Math.cos(ang)), y: Math.round(base.y + 48 * Math.sin(ang)) };
 }
 $("mol-svg").addEventListener("click", (e) => {
   if (molArrastando) return;
