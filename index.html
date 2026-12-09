@@ -89,6 +89,8 @@ select { display: block; width: 100%; font: inherit; color: inherit; padding: 9p
 .limpar-assuntos { background: none; border: 0; color: var(--texto-suave); cursor: pointer; font-size: .82rem; text-decoration: underline; padding: 2px 6px; }
 .limpar-assuntos:hover { color: var(--vermelho); }
 
+.resposta { white-space: pre-line; }
+.caixa-resposta { width: 100%; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 8px; margin-top: 12px; background: #fff; }
 .oculta { opacity: .6; border-style: dashed; }
 .botao.sec { background: #fff; color: var(--azul-escuro); border: 1px solid var(--azul); }
 .botao.sec:hover { background: #E8F0FE; }
@@ -821,7 +823,7 @@ function mostrarDuvida(d, noTopo = false) {
     r.append(criar("strong", "", "Prof. Alexandre: "), document.createTextNode(d.resposta));
     c.append(r);
   } else {
-    c.append(criar("p", "suave", "Enviada · Aguardando resposta do professor."));
+    c.append(criar("p", "suave aguardando", "Enviada · Aguardando resposta do professor."));
   }
   if (professor() && d.linha) controlesProf(c, d);
   marcarTurma(c, d.turma || "");
@@ -889,8 +891,49 @@ function controlesProf(c, d) {
     }
     botao.disabled = false;
   };
+
+  // resposta escrita aqui mesmo
+  const caixa = criar("textarea", "caixa-resposta");
+  caixa.rows = 3; caixa.maxLength = 3000;
+  caixa.placeholder = "Escreva a resposta ao aluno...";
+  caixa.setAttribute("aria-label", "Resposta do professor");
+  caixa.value = d.resposta || "";
+  const publicarJunto = criar("input");
+  publicarJunto.type = "checkbox"; publicarJunto.checked = true;
+  const rotulo = criar("label", "suave");
+  rotulo.style.display = "block";
+  rotulo.append(publicarJunto, document.createTextNode(" Mostrar aos alunos ao salvar"));
+  const salvar = criar("button", "botao");
+  salvar.type = "button";
+  salvar.textContent = d.resposta ? "Salvar resposta editada" : "Salvar resposta";
+  const aviso = criar("p", "suave");
+  aviso.setAttribute("aria-live", "polite");
+  salvar.onclick = async () => {
+    const texto = caixa.value.trim();
+    if (!texto) { aviso.textContent = "Escreva a resposta antes de salvar."; return; }
+    salvar.disabled = true; aviso.textContent = "Salvando...";
+    try {
+      const dados = { acao: "responder", linha: d.linha, duvida: d.texto, resposta: texto };
+      if (publicarJunto.checked) dados.publicar = "sim";
+      const r = await painel(dados);
+      if (!r.ok) throw new Error(r.erro);
+      d.resposta = texto;
+      if (publicarJunto.checked) d.publicado = true;
+      const antigo = c.querySelector(".resposta, .aguardando");
+      const novo = criar("div", "resposta");
+      novo.append(criar("strong", "", "Prof. Alexandre: "), document.createTextNode(texto));
+      if (antigo) antigo.replaceWith(novo); else c.insertBefore(novo, caixa);
+      salvar.textContent = "Salvar resposta editada";
+      aviso.textContent = publicarJunto.checked ? "✔ Resposta salva e visível aos alunos." : "✔ Resposta salva (ainda oculta).";
+      atualizar();
+    } catch (e) {
+      console.error(e);
+      aviso.textContent = "Não foi possível salvar. Atualize a página e tente de novo.";
+    }
+    salvar.disabled = false;
+  };
   atualizar();
-  c.append(estado, botao);
+  c.append(caixa, rotulo, salvar, aviso, estado, botao);
 }
 
 function filtrarForumTexto() {
