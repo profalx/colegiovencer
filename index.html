@@ -933,7 +933,24 @@ function controlesProf(c, d) {
     salvar.disabled = false;
   };
   atualizar();
-  c.append(caixa, rotulo, salvar, aviso, estado, botao);
+  const apagar = criar("button", "botao sec");
+  apagar.type = "button";
+  apagar.textContent = "Apagar postagem";
+  apagar.style.marginLeft = "8px";
+  apagar.onclick = async () => {
+    if (!confirm("Apagar esta postagem do fórum?\n\n" + d.texto.slice(0, 120) + "\n\nUma cópia fica guardada na aba \"lixeira\" da planilha.")) return;
+    apagar.disabled = true;
+    try {
+      const r = await painel({ acao: "apagar", linha: d.linha, duvida: d.texto });
+      if (!r.ok) throw new Error(r.erro);
+      carregarForum();   // recarrega, pois os números das linhas mudam
+    } catch (e) {
+      console.error(e);
+      alert("Não foi possível apagar. Atualize a página e tente de novo.");
+      apagar.disabled = false;
+    }
+  };
+  c.append(caixa, rotulo, salvar, aviso, estado, botao, apagar);
 }
 
 function filtrarForumTexto() {
