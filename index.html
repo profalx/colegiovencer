@@ -1109,6 +1109,10 @@ function controlesProf(c, d) {
     try {
       const r = await painel({ acao: "apagar", linha: d.linha, duvida: d.texto });
       if (!r.ok) throw new Error(r.erro);
+      // Tira também a cópia guardada neste navegador: sem isso, ela
+      // voltaria a aparecer no topo do fórum ao sair da área do professor.
+      duvidasLocais = duvidasLocais.filter((n) => limpar(n.texto) !== limpar(d.texto));
+      try { localStorage.setItem(CHAVE_FORUM, JSON.stringify(duvidasLocais)); } catch (e) {}
       carregarForum();   // recarrega, pois os números das linhas mudam
     } catch (e) {
       console.error(e);
