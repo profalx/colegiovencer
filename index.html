@@ -128,6 +128,7 @@ form .alt input[type="text"] { margin-top: 0; flex: 1; }
     <a href="#forum">Fórum</a>
     <a href="#aluno">Área do aluno</a>
     <a href="#banco">Área do professor</a>
+    <a href="#notas" id="menu-notas" hidden>Lançamento de notas</a>
   </nav>
 </header>
 
@@ -328,40 +329,7 @@ form .alt input[type="text"] { margin-top: 0; flex: 1; }
       </div>
       <div style="margin-bottom:16px;">
         <button class="botao sec" id="banco-ir-questoes" type="button">Banco de questões</button>
-        <button class="botao sec" id="notas-ir" type="button" style="margin-left:8px;">Lançamento de notas</button>
-      </div>
-      <div id="notas-painel" hidden>
-        <h3 style="margin-top:16px;">Lançamento de notas</h3>
-        <p class="suave">Cadastre as notas de cada aluno por etapa. O sistema calcula a nota da etapa, soma os pontos extras e arredonda para o 0,5 mais próximo. A nota calculada aparece no boletim do aluno.</p>
-        <label class="rot" for="notas-turma">Turma</label>
-        <select id="notas-turma"></select>
-        <label class="rot" for="notas-aluno">Aluno</label>
-        <select id="notas-aluno"></select>
-        <label class="rot" for="notas-etapa">Etapa</label>
-        <input id="notas-etapa" type="text" list="notas-etapas-lista" maxlength="50" placeholder="Ex.: 1ª Etapa" autocomplete="off">
-        <datalist id="notas-etapas-lista"></datalist>
-        <form id="notas-form" class="cartao" style="margin-top:16px;">
-          <h3 style="margin:0 0 8px;">Nova nota</h3>
-          <label class="rot" for="notas-avaliacao">Avaliação</label>
-          <input id="notas-avaliacao" type="text" list="notas-avaliacoes-lista" maxlength="60" placeholder="Ex.: Prova 1, Trabalho, Participação" required>
-          <datalist id="notas-avaliacoes-lista"></datalist>
-          <label class="rot" for="notas-valor">Nota (0 a 10)</label>
-          <input id="notas-valor" type="number" min="0" max="10" step="0.1" required>
-          <label class="rot" for="notas-tipo">Cálculo da etapa</label>
-          <select id="notas-tipo">
-            <option value="media">Média aritmética</option>
-            <option value="soma">Soma</option>
-            <option value="maior">Maior nota</option>
-          </select>
-          <label style="display:block; margin-top:12px;"><input type="checkbox" id="notas-extra"> Ponto extra (soma à nota da etapa, até 10,0)</label>
-          <button class="botao" type="submit" style="margin-top:12px;">Salvar nota</button>
-          <p class="suave" id="notas-aviso" aria-live="polite"></p>
-        </form>
-        <div style="margin-top:16px;">
-          <h3>Notas lançadas</h3>
-          <div id="notas-lista"></div>
-          <div id="notas-resultado" class="cartao" hidden style="margin-top:12px;"></div>
-        </div>
+        <a class="botao sec" href="#notas" style="margin-left:8px;">Lançamento de notas</a>
       </div>
       <label class="rot" for="banco-assunto" style="margin-top:0;">Assunto</label>
       <select id="banco-assunto"></select>
@@ -451,6 +419,47 @@ form .alt input[type="text"] { margin-top: 0; flex: 1; }
         <p class="suave" style="margin-top:24px;"><a href="#" id="banco-sair">Sair da área do professor</a></p>
       </div>
     </div>
+  </section>
+
+  <section id="notas" class="secao" hidden>
+    <h2>Lançamento de notas</h2>
+    <p class="subtitulo">Cadastre as notas de cada aluno por etapa. O sistema calcula a nota da etapa, soma os pontos extras e arredonda para o 0,5 mais próximo. A nota calculada aparece no boletim do aluno.</p>
+    <div id="notas-login" class="cartao" hidden>
+      <p>Para lançar notas, faça login na Área do professor.</p>
+      <a class="botao" href="#banco">Ir para a Área do professor</a>
+    </div>
+    <div id="notas-painel" hidden>
+      <label class="rot" for="notas-turma">Turma</label>
+      <select id="notas-turma"></select>
+      <label class="rot" for="notas-aluno">Aluno</label>
+      <select id="notas-aluno"></select>
+      <label class="rot" for="notas-etapa">Etapa</label>
+      <input id="notas-etapa" type="text" list="notas-etapas-lista" maxlength="50" placeholder="Ex.: 1ª Etapa" autocomplete="off">
+      <datalist id="notas-etapas-lista"></datalist>
+      <form id="notas-form" class="cartao" style="margin-top:16px;">
+        <h3 style="margin:0 0 8px;">Nova nota</h3>
+        <label class="rot" for="notas-avaliacao">Avaliação</label>
+        <input id="notas-avaliacao" type="text" list="notas-avaliacoes-lista" maxlength="60" placeholder="Ex.: Prova 1, Trabalho, Participação" required>
+        <datalist id="notas-avaliacoes-lista"></datalist>
+        <label class="rot" for="notas-valor">Nota (0 a 10)</label>
+        <input id="notas-valor" type="number" min="0" max="10" step="0.1" required>
+        <label class="rot" for="notas-tipo">Cálculo da etapa</label>
+        <select id="notas-tipo">
+          <option value="media">Média aritmética</option>
+          <option value="soma">Soma</option>
+          <option value="maior">Maior nota</option>
+        </select>
+        <label style="display:block; margin-top:12px;"><input type="checkbox" id="notas-extra"> Ponto extra (soma à nota da etapa, até 10,0)</label>
+        <button class="botao" type="submit" style="margin-top:12px;">Salvar nota</button>
+        <p class="suave" id="notas-aviso" aria-live="polite"></p>
+      </form>
+      <div style="margin-top:16px;">
+        <h3>Notas lançadas</h3>
+        <div id="notas-lista"></div>
+        <div id="notas-resultado" class="cartao" hidden style="margin-top:12px;"></div>
+      </div>
+    </div>
+    <p style="margin-top:16px;"><a href="#banco">← Voltar para a Área do professor</a></p>
   </section>
 </main>
 
@@ -1168,6 +1177,7 @@ async function painel(dados) {
 
 function rotuloProf() {
   $("subtitulo-forum").dataset.prof = professor() ? "1" : "";
+  $("menu-notas").hidden = !professor();
 }
 
 function controlesProf(c, d) {
@@ -1384,6 +1394,7 @@ async function pedirSenha() {
 function sairProf() {
   senhaProf = "";
   try { sessionStorage.removeItem("portal-prof"); } catch (e) {}
+  rotuloProf();
   carregarForum();
   abrirBanco();
 }
@@ -1536,10 +1547,16 @@ function preencherNotasAlunos() {
   carregarNotas();
 }
 
+// Mostra a página de lançamento de notas: o painel, se o professor
+// estiver logado, ou o aviso de login, se não estiver.
+function abrirNotas() {
+  const logado = professor();
+  $("notas-login").hidden = logado;
+  $("notas-painel").hidden = !logado;
+  if (logado) carregarNotasPainel();
+}
+
 async function carregarNotasPainel() {
-  $("notas-painel").hidden = false;
-  $("notas-ir").textContent = "Ocultar lançamento de notas";
-  $("notas-painel").scrollIntoView({ block: "start" });
   if (notasCarregado) return;
   notasAviso("Carregando alunos...");
   const r = await chamarNotas({ acao: "notaAlunos" });
@@ -1572,13 +1589,6 @@ async function carregarNotasPainel() {
   notasAviso(notasAlunos.length ? "" : "Nenhum aluno cadastrado ainda.");
 }
 
-$("notas-ir").onclick = () => {
-  if ($("notas-painel").hidden) carregarNotasPainel();
-  else {
-    $("notas-painel").hidden = true;
-    $("notas-ir").textContent = "Lançamento de notas";
-  }
-};
 $("notas-turma").addEventListener("change", preencherNotasAlunos);
 $("notas-aluno").addEventListener("change", carregarNotas);
 $("notas-etapa").addEventListener("change", () => { preencherNotasAvaliacoes(); carregarNotas(); });
@@ -2859,12 +2869,14 @@ atualizarAreaAluno();
 /* ---- Navegação entre seções ---- */
 function navegar() {
   let alvo = location.hash.slice(1) || "inicio";
-  if (!["inicio", "aulas", "exercicios", "tarefas", "forum", "aluno", "banco"].includes(alvo)) alvo = "inicio";
+  if (!["inicio", "aulas", "exercicios", "tarefas", "forum", "aluno", "banco", "notas"].includes(alvo)) alvo = "inicio";
   // Ao sair da página das aulas, pausa os vídeos: o site é de página única
   // e o iframe ficaria tocando escondido se não fosse pausado.
   if (alvo !== "aulas") pausarVideos();
   if (alvo === "banco") abrirBanco();
+  if (alvo === "notas") abrirNotas();
   if (alvo === "aluno") atualizarAreaAluno();
+  rotuloProf(); // atualiza também o link "Lançamento de notas" no menu
   document.querySelectorAll(".secao").forEach((s) => { s.hidden = s.id !== alvo; });
   $("topo").hidden = alvo === "inicio";
   document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("ativo", a.hash === "#" + alvo));
