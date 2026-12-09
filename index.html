@@ -222,7 +222,6 @@ form .alt input[type="text"] { margin-top: 0; flex: 1; }
     <input id="filtro-forum" type="search" placeholder="Filtrar dúvidas por assunto ou palavra-chave..." aria-label="Filtrar dúvidas no fórum" style="width:100%;padding:10px 14px;border:1px solid var(--borda);border-radius:8px;margin:4px 0 16px;background:#fff;">
     <div id="lista-forum"></div>
     <p class="suave vazio" hidden>Ainda não há dúvidas publicadas para esta turma.</p>
-    <p class="suave" style="margin-top:32px;"><a href="#banco" id="ir-banco" hidden>Gerenciar banco de questões</a></p>
   </section>
 
   <section id="banco" class="secao" hidden>
@@ -322,8 +321,13 @@ form .alt input[type="text"] { margin-top: 0; flex: 1; }
           </div>
           <p class="suave" style="margin-top:8px;">Dica: duplo clique num átomo para trocar o rótulo dele. O botão <strong>Alinhar substituintes</strong> acerta de uma vez todos os grupos ligados ao benzeno. A imagem baixada vai para o GitHub como os arquivos acidez-q2.jpg — depois é só escrever o nome dela no campo Imagem.</p>
         </div>
-        <h3 style="margin-top:28px;">Questões deste assunto</h3>
-        <div id="banco-lista"></div>
+        <div style="margin-top:28px;">
+          <button class="botao sec" id="banco-ver-questoes" type="button">Ver questões deste assunto</button>
+        </div>
+        <div id="banco-questoes" hidden>
+          <h3 style="margin-top:16px;">Questões deste assunto</h3>
+          <div id="banco-lista"></div>
+        </div>
         <p class="suave" style="margin-top:24px;"><a href="#" id="banco-sair">Sair da área do professor</a></p>
       </div>
     </div>
@@ -1032,7 +1036,6 @@ async function painel(dados) {
 
 function rotuloProf() {
   $("subtitulo-forum").dataset.prof = professor() ? "1" : "";
-  $("ir-banco").hidden = !professor();
 }
 
 function controlesProf(c, d) {
@@ -1136,7 +1139,9 @@ function filtrarForumTexto() {
 
 $("filtro-forum").addEventListener("input", filtrarForumTexto);
 
+let forumCarregamento = 0;
 async function carregarForum() {
+  const minhaVez = ++forumCarregamento;
   rotuloProf();
   $("lista-forum").textContent = "";
   if (!PLANILHA_FORUM) {
@@ -1150,6 +1155,7 @@ async function carregarForum() {
   $("lista-forum").textContent = "Carregando dúvidas...";
   try {
     const publicadas = duvidasDaPlanilha(await baixarCSV(PLANILHA_FORUM), professor());
+    if (minhaVez !== forumCarregamento) return;   // uma carga mais recente assumiu
     $("lista-forum").textContent = "";
     publicadas.forEach((d) => mostrarDuvida(d, false));
     // Exibe no topo apenas neste navegador as dúvidas recém-enviadas que ainda não foram publicadas na planilha
@@ -1160,6 +1166,7 @@ async function carregarForum() {
     filtrarForumTexto();
     if (alvoDuvida) { const alvo = alvoDuvida; alvoDuvida = null; irParaDuvida(alvo); }
   } catch (e) {
+    if (minhaVez !== forumCarregamento) return;
     console.error(e);
     $("lista-forum").textContent = "Não foi possível carregar o fórum. Atualize a página em alguns minutos.";
   }
@@ -1306,10 +1313,27 @@ async function carregarAssuntosBanco(escolher = "") {
   if (idx >= 0) menu.value = idx;
   avisoBanco(bancoAssuntos.length ? "" : "Nenhum assunto ainda. Crie um em “+ Novo assunto”.");
   $("banco-conteudo").hidden = !bancoAssuntos.length;
-  if (bancoAssuntos.length) await lerAssuntoBanco();
+  ocultarQuestoesBanco();
 }
 
 function assuntoAtual() { return bancoAssuntos[$("banco-assunto").value]; }
+
+// As questões ficam escondidas ao chegar na área do professor; o botão mostra/esconde.
+function questoesVisiveis() { return !$("banco-questoes").hidden; }
+async function mostrarQuestoesBanco() {
+  $("banco-questoes").hidden = false;
+  $("banco-ver-questoes").textContent = "Ocultar questões";
+  $("banco-questoes").scrollIntoView({ block: "start" });
+  await lerAssuntoBanco();
+}
+function ocultarQuestoesBanco() {
+  $("banco-questoes").hidden = true;
+  $("banco-ver-questoes").textContent = "Ver questões deste assunto";
+}
+$("banco-ver-questoes").onclick = () => {
+  if (questoesVisiveis()) ocultarQuestoesBanco();
+  else mostrarQuestoesBanco();
+};
 
 async function lerAssuntoBanco() {
   limparFormBanco();
@@ -1462,14 +1486,14 @@ $("banco-form").addEventListener("submit", async (ev) => {
   const r = await chamarBanco({ acao: "bancoSalvar", gid: a.gid, linha: bancoEditando ? bancoEditando.linha : null, antigo: bancoEditando ? bancoEditando.enunciado : "", questao: f });
   bq("salvar").disabled = false; bq("salvar-nova").disabled = false;
   if (!r) return;
-  await lerAssuntoBanco();
-  if (outra) abrirFormBanco();
+  if (outra) { await lerAssuntoBanco(); abrirFormBanco(); }
+  else await mostrarQuestoesBanco();
   avisoBanco("✔ Questão salva. Pode levar uns 5 minutos para aparecer no site (publicação do Google).");
 });
 
 $("bq-cancelar").onclick = () => { limparFormBanco(); avisoBanco(""); };
 $("banco-nova-questao").onclick = () => abrirFormBanco();
-$("banco-assunto").onchange = () => { avisoBanco(""); lerAssuntoBanco(); };
+$("banco-assunto").onchange = () => { avisoBanco(""); if (questoesVisiveis()) lerAssuntoBanco(); };
 
 async function apagarQuestao(q) {
   const resumo = q.enunciado.length > 120 ? q.enunciado.slice(0, 120) + "…" : q.enunciado;
@@ -2198,7 +2222,13 @@ function navegar() {
   document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("ativo", a.hash === "#" + alvo));
   window.scrollTo(0, 0);
 }
-window.addEventListener("hashchange", navegar);
+window.addEventListener("hashchange", () => {
+  navegar();
+  // Ao entrar no fórum, recarrega as dúvidas: os controles do professor
+  // aparecem depois de entrar pela área do professor e o salto do quadro
+  // de avisos ("Ver dúvidas no fórum") passa a funcionar.
+  if (location.hash.slice(1) === "forum") carregarForum();
+});
 navegar();
 </script>
 </body>
