@@ -91,6 +91,14 @@ select { display: block; width: 100%; font: inherit; color: inherit; padding: 9p
 
 .resposta { white-space: pre-line; }
 .caixa-resposta { width: 100%; padding: 10px 12px; border: 1px solid var(--borda); border-radius: 8px; margin-top: 12px; background: #fff; }
+.rot { display: block; font-weight: 600; margin-top: 14px; }
+.barra-fmt { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.barra-fmt button { background: #fff; border: 1px solid var(--borda); border-radius: 6px; padding: 4px 10px; cursor: pointer; font-size: .95rem; }
+.barra-fmt button:hover { border-color: var(--azul); }
+.alt { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.alt strong { width: 1.2em; }
+form .alt input[type="radio"] { width: auto; margin: 0; }
+form .alt input[type="text"] { margin-top: 0; flex: 1; }
 .oculta { opacity: .6; border-style: dashed; }
 .botao.sec { background: #fff; color: var(--azul-escuro); border: 1px solid var(--azul); }
 .botao.sec:hover { background: #E8F0FE; }
@@ -203,7 +211,49 @@ select { display: block; width: 100%; font: inherit; color: inherit; padding: 9p
     <input id="filtro-forum" type="search" placeholder="Filtrar dúvidas por assunto ou palavra-chave..." aria-label="Filtrar dúvidas no fórum" style="width:100%;padding:10px 14px;border:1px solid var(--borda);border-radius:8px;margin:4px 0 16px;background:#fff;">
     <div id="lista-forum"></div>
     <p class="suave vazio" hidden>Ainda não há dúvidas publicadas para esta turma.</p>
-    <p class="suave" style="margin-top:32px;"><a href="#forum" id="modo-prof" hidden>Área do professor</a></p>
+    <p class="suave" style="margin-top:32px;"><a href="#forum" id="modo-prof" hidden>Área do professor</a>&nbsp;&nbsp;&nbsp;<a href="#banco" id="ir-banco" hidden>Gerenciar banco de questões</a></p>
+  </section>
+
+  <section id="banco" class="secao" hidden>
+    <h2>Banco de questões</h2>
+    <p class="subtitulo">Área do professor: adicione, edite e apague as questões de cada assunto.</p>
+    <div id="banco-login" class="cartao" hidden>
+      <p>Entre na área do professor para gerenciar as questões.</p>
+      <button class="botao" id="banco-entrar" type="button">Entrar</button>
+    </div>
+    <div id="banco-painel" hidden>
+      <label class="rot" for="banco-assunto" style="margin-top:0;">Assunto</label>
+      <select id="banco-assunto"></select>
+      <button class="botao sec" id="banco-novo-assunto" type="button" style="margin-top:0;">+ Novo assunto</button>
+      <p class="suave" id="banco-aviso" aria-live="polite"></p>
+      <div id="banco-conteudo" hidden>
+        <button class="botao" id="banco-nova-questao" type="button">+ Nova questão</button>
+        <form id="banco-form" class="cartao" hidden style="margin-top:16px;">
+          <h3 id="bq-titulo" style="margin:0 0 8px;">Nova questão</h3>
+          <p class="suave">Formatação: clique no campo que quer formatar e use os botões abaixo. Para subscritos e sobrescritos, selecione o trecho (ou deixe o cursor depois do número).</p>
+          <div id="bq-barra" class="barra-fmt" role="toolbar" aria-label="Formatação"></div>
+          <label class="rot" for="bq-enunciado">Enunciado</label>
+          <textarea id="bq-enunciado" data-fmt rows="4" maxlength="3000" required></textarea>
+          <label class="rot" for="bq-imagem">Imagem (opcional)</label>
+          <input id="bq-imagem" type="text" maxlength="200" placeholder="Nome do arquivo enviado ao GitHub, ex.: acidez-q2.jpg">
+          <span class="rot">Alternativas (marque a correta)</span>
+          <div class="alt"><input type="radio" name="bq-correta" value="A" aria-label="A é a correta"><strong>A</strong><input type="text" id="bq-alt-a" data-fmt maxlength="1000"></div>
+          <div class="alt"><input type="radio" name="bq-correta" value="B" aria-label="B é a correta"><strong>B</strong><input type="text" id="bq-alt-b" data-fmt maxlength="1000"></div>
+          <div class="alt"><input type="radio" name="bq-correta" value="C" aria-label="C é a correta"><strong>C</strong><input type="text" id="bq-alt-c" data-fmt maxlength="1000"></div>
+          <div class="alt"><input type="radio" name="bq-correta" value="D" aria-label="D é a correta"><strong>D</strong><input type="text" id="bq-alt-d" data-fmt maxlength="1000"></div>
+          <div class="alt"><input type="radio" name="bq-correta" value="E" aria-label="E é a correta"><strong>E</strong><input type="text" id="bq-alt-e" data-fmt maxlength="1000"></div>
+          <label class="rot" for="bq-explicacao">Explicação (opcional)</label>
+          <textarea id="bq-explicacao" data-fmt rows="3" maxlength="3000" placeholder="Cite o conteúdo, e não a letra, pois as alternativas são embaralhadas."></textarea>
+          <button class="botao" id="bq-salvar" type="submit">Salvar questão</button>
+          <button class="botao sec" id="bq-salvar-nova" type="submit" style="margin-left:8px;">Salvar e adicionar outra</button>
+          <button class="botao sec" id="bq-cancelar" type="button" style="margin-left:8px;">Cancelar</button>
+          <h3 style="margin:24px 0 8px;">Prévia</h3>
+          <div id="bq-previa"></div>
+        </form>
+        <h3 style="margin-top:28px;">Questões deste assunto</h3>
+        <div id="banco-lista"></div>
+      </div>
+    </div>
   </section>
 </main>
 
@@ -525,12 +575,12 @@ function embaralharOpcoes(q) {
   };
 }
 
-function cartaoQuestao(q, numero, mostrarAssunto = false) {
+function cartaoQuestao(q, numero, mostrarAssunto = false, semEmbaralhar = false) {
   const c = criar("article", "cartao");
   const retorno = criar("p", "feedback");
   retorno.setAttribute("aria-live", "polite");
   let feito = false;
-  const { opcoes, correta } = embaralharOpcoes(q);
+  const { opcoes, correta } = semEmbaralhar ? { opcoes: q.opcoes, correta: q.correta } : embaralharOpcoes(q);
   if (mostrarAssunto && q.assunto) {
     c.append(criar("span", "etiqueta", q.assunto));
   }
@@ -867,6 +917,7 @@ async function painel(dados) {
 function rotuloProf() {
   $("modo-prof").textContent = professor() ? "Sair da área do professor" : "Área do professor";
   $("subtitulo-forum").dataset.prof = professor() ? "1" : "";
+  $("ir-banco").hidden = !professor();
 }
 
 function controlesProf(c, d) {
@@ -994,6 +1045,23 @@ async function carregarForum() {
   }
 }
 
+// Pede a senha e confere no painel. Devolve true se estiver correta.
+async function pedirSenha() {
+  const digitada = prompt("Senha do professor:");
+  if (!digitada) return false;
+  senhaProf = digitada;
+  try {
+    const r = await painel({ acao: "verificar" });
+    if (!r.ok) throw new Error(r.erro);
+    try { sessionStorage.setItem("portal-prof", senhaProf); } catch (e) {}
+    return true;
+  } catch (e) {
+    senhaProf = "";
+    alert("Senha incorreta ou painel indisponível.");
+    return false;
+  }
+}
+
 $("modo-prof").onclick = async (ev) => {
   ev.preventDefault();
   if (professor()) {
@@ -1002,19 +1070,218 @@ $("modo-prof").onclick = async (ev) => {
     carregarForum();
     return;
   }
-  const digitada = prompt("Senha do professor:");
-  if (!digitada) return;
-  senhaProf = digitada;
+  if (await pedirSenha()) carregarForum();
+};
+
+/* ---- Painel do banco de questões ---- */
+const LETRAS = ["a", "b", "c", "d", "e"];
+const SUB = { "0": "₀", "1": "₁", "2": "₂", "3": "₃", "4": "₄", "5": "₅", "6": "₆", "7": "₇", "8": "₈", "9": "₉", "+": "₊", "-": "₋", "(": "₍", ")": "₎" };
+const SUP = { "0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "+": "⁺", "-": "⁻", "(": "⁽", ")": "⁾" };
+const mapear = (t, m) => [...t].map((ch) => m[ch] || ch).join("");
+
+let bancoAssuntos = [];
+let bancoEditando = null;   // { linha, enunciado } ao editar; null ao criar
+let campoFmt = null;        // último campo de texto clicado
+
+const bq = (id) => $("bq-" + id);
+function avisoBanco(texto, erro = false) {
+  $("banco-aviso").textContent = texto || "";
+  $("banco-aviso").style.color = erro ? "var(--vermelho)" : "";
+}
+
+async function chamarBanco(dados) {
   try {
-    const r = await painel({ acao: "verificar" });
-    if (!r.ok) throw new Error(r.erro);
-    try { sessionStorage.setItem("portal-prof", senhaProf); } catch (e) {}
+    const r = await painel(dados);
+    if (!r.ok) throw new Error(r.erro === "senha" ? "Senha incorreta. Saia da área do professor e entre de novo." : (r.erro || "erro desconhecido"));
+    return r;
   } catch (e) {
-    senhaProf = "";
-    alert("Senha incorreta ou painel indisponível.");
+    console.error(e);
+    avisoBanco("Não foi possível concluir: " + e.message, true);
+    return null;
+  }
+}
+
+function abrirBanco() {
+  const logado = professor();
+  $("banco-login").hidden = logado;
+  $("banco-painel").hidden = !logado;
+  if (logado && !bancoAssuntos.length) carregarAssuntosBanco();
+}
+$("banco-entrar").onclick = async () => {
+  if (await pedirSenha()) { rotuloProf(); abrirBanco(); }
+};
+
+async function carregarAssuntosBanco(escolher = "") {
+  avisoBanco("Carregando assuntos...");
+  const r = await chamarBanco({ acao: "bancoListar" });
+  if (!r) return;
+  bancoAssuntos = r.assuntos;
+  const menu = $("banco-assunto");
+  menu.textContent = "";
+  bancoAssuntos.forEach((a, i) => {
+    const nomes = chaves(a.turma).map((k) => TURMAS[k]).join(", ");
+    const o = criar("option", "", a.assunto + (nomes ? ` (${nomes})` : "") + (a.publicado ? "" : " — não publicado"));
+    o.value = i;
+    menu.append(o);
+  });
+  const idx = bancoAssuntos.findIndex((a) => a.assunto === escolher);
+  if (idx >= 0) menu.value = idx;
+  avisoBanco(bancoAssuntos.length ? "" : "Nenhum assunto ainda. Crie um em “+ Novo assunto”.");
+  $("banco-conteudo").hidden = !bancoAssuntos.length;
+  if (bancoAssuntos.length) await lerAssuntoBanco();
+}
+
+function assuntoAtual() { return bancoAssuntos[$("banco-assunto").value]; }
+
+async function lerAssuntoBanco() {
+  limparFormBanco();
+  $("banco-lista").textContent = "";
+  const a = assuntoAtual();
+  if (!a || a.gid === null) {
+    $("banco-lista").append(criar("p", "suave", "Não encontrei a aba deste assunto na planilha."));
     return;
   }
-  carregarForum();
+  const r = await chamarBanco({ acao: "bancoLer", gid: a.gid });
+  if (!r) return;
+  if (!r.questoes.length) $("banco-lista").append(criar("p", "suave", "Este assunto ainda não tem questões."));
+  else $("banco-lista").append(criar("p", "suave", `${r.questoes.length} ${r.questoes.length === 1 ? "questão" : "questões"}.`));
+  r.questoes.forEach((q) => {
+    const c = criar("article", "cartao");
+    c.append(
+      criar("h4", "", q.enunciado.length > 140 ? q.enunciado.slice(0, 140) + "…" : q.enunciado),
+      criar("p", "suave", `Correta: ${q.correta || "?"}` + (q.imagem ? ` · imagem: ${q.imagem}` : ""))
+    );
+    const editar = criar("button", "botao sec", "Editar");
+    editar.type = "button";
+    editar.onclick = () => abrirFormBanco(q);
+    const apagar = criar("button", "botao sec", "Apagar");
+    apagar.type = "button";
+    apagar.style.marginLeft = "8px";
+    apagar.onclick = () => apagarQuestao(q);
+    c.append(editar, apagar);
+    $("banco-lista").append(c);
+  });
+}
+
+function limparFormBanco() {
+  bancoEditando = null;
+  $("banco-form").reset();
+  $("banco-form").hidden = true;
+  $("bq-previa").textContent = "";
+}
+
+function abrirFormBanco(q = null) {
+  $("banco-form").reset();
+  bancoEditando = q ? { linha: q.linha, enunciado: q.enunciado } : null;
+  $("bq-titulo").textContent = q ? "Editar questão" : "Nova questão";
+  if (q) {
+    bq("enunciado").value = q.enunciado;
+    bq("imagem").value = q.imagem;
+    LETRAS.forEach((x, i) => { bq("alt-" + x).value = q.alt[i] || ""; });
+    const marcada = document.querySelector(`input[name="bq-correta"][value="${q.correta}"]`);
+    if (marcada) marcada.checked = true;
+    bq("explicacao").value = q.explicacao;
+  }
+  $("banco-form").hidden = false;
+  atualizarPrevia();
+  $("banco-form").scrollIntoView({ block: "start" });
+  bq("enunciado").focus();
+}
+
+function lerFormBanco() {
+  const marcada = document.querySelector('input[name="bq-correta"]:checked');
+  return {
+    enunciado: bq("enunciado").value.trim(),
+    imagem: bq("imagem").value.trim(),
+    alt: LETRAS.map((x) => bq("alt-" + x).value.trim()),
+    correta: marcada ? marcada.value : "",
+    explicacao: bq("explicacao").value.trim()
+  };
+}
+
+function atualizarPrevia() {
+  const f = lerFormBanco();
+  const caixa = $("bq-previa");
+  caixa.textContent = "";
+  const dica = (t) => caixa.append(criar("p", "suave", t));
+  if (!f.enunciado) return dica("A prévia aparece aqui quando você escrever o enunciado.");
+  const ativas = LETRAS.map((x, i) => i).filter((i) => f.alt[i]);
+  if (ativas.length < 2) return dica("Preencha pelo menos as alternativas A e B para ver a prévia.");
+  const correta = ativas.indexOf(LETRAS.indexOf(f.correta.toLowerCase()));
+  if (correta < 0) return dica("Marque a alternativa correta (e preencha-a) para ver a prévia.");
+  dica("Prévia: no site, as alternativas aparecem embaralhadas.");
+  caixa.append(cartaoQuestao({ pergunta: f.enunciado, imagem: f.imagem, opcoes: ativas.map((i) => f.alt[i]), correta, explicacao: f.explicacao, assunto: "" }, 1, false, true));
+}
+
+// Formatação nos campos do formulário
+function editarCampo(fn, voltaUm = false, tudoSeVazio = false) {
+  const el = campoFmt || bq("enunciado");
+  let ini = el.selectionStart ?? el.value.length;
+  let fim = el.selectionEnd ?? ini;
+  if (ini === fim && voltaUm && ini > 0) ini -= 1;                 // formata o caractere antes do cursor
+  if (ini === fim && tudoSeVazio) { ini = 0; fim = el.value.length; }
+  el.setRangeText(fn(el.value.slice(ini, fim)), ini, fim, "end");
+  el.focus();
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+}
+function botaoFmt(rotulo, titulo, acao) {
+  const b = criar("button", "", rotulo);
+  b.type = "button"; b.title = titulo;
+  b.onmousedown = (e) => e.preventDefault();      // mantém a seleção do texto
+  b.onclick = acao;
+  $("bq-barra").append(b);
+}
+botaoFmt("x₂", "Subscrito (selecione o número)", () => editarCampo((t) => mapear(t, SUB), true));
+botaoFmt("x²", "Sobrescrito (selecione o número ou a carga)", () => editarCampo((t) => mapear(t, SUP), true));
+botaoFmt("H₂O", "Fórmula automática: põe os números em subscrito no trecho selecionado (ou no campo todo)",
+  () => editarCampo((t) => t.replace(/([A-Za-zℓ)\]])(\d+)/g, (_, a, n) => a + mapear(n, SUB)), false, true));
+["→", "⇌", "Δ", "°", "ℓ", "×", "·", "±", "≈", "µ", "↑", "↓"].forEach((simbolo) => botaoFmt(simbolo, "Inserir " + simbolo, () => editarCampo(() => simbolo)));
+botaoFmt("• item", "Item de lista (aparece como tópico no site)", () => editarCampo(() => "\n• "));
+
+$("banco-form").addEventListener("focusin", (e) => { if (e.target.matches("[data-fmt]")) campoFmt = e.target; });
+$("banco-form").addEventListener("input", atualizarPrevia);
+$("banco-form").addEventListener("change", atualizarPrevia);
+
+$("banco-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const outra = ev.submitter && ev.submitter.id === "bq-salvar-nova";
+  const f = lerFormBanco();
+  const a = assuntoAtual();
+  const iC = LETRAS.indexOf(f.correta.toLowerCase());
+  if (!f.enunciado) return avisoBanco("Falta o enunciado.", true);
+  if (!f.alt[0] || !f.alt[1]) return avisoBanco("Preencha pelo menos as alternativas A e B.", true);
+  if (iC < 0 || !f.alt[iC]) return avisoBanco("Marque uma alternativa correta que esteja preenchida.", true);
+  avisoBanco("Salvando...");
+  bq("salvar").disabled = true; bq("salvar-nova").disabled = true;
+  const r = await chamarBanco({ acao: "bancoSalvar", gid: a.gid, linha: bancoEditando ? bancoEditando.linha : null, antigo: bancoEditando ? bancoEditando.enunciado : "", questao: f });
+  bq("salvar").disabled = false; bq("salvar-nova").disabled = false;
+  if (!r) return;
+  await lerAssuntoBanco();
+  if (outra) abrirFormBanco();
+  avisoBanco("✔ Questão salva. Pode levar uns 5 minutos para aparecer no site (publicação do Google).");
+});
+
+$("bq-cancelar").onclick = () => { limparFormBanco(); avisoBanco(""); };
+$("banco-nova-questao").onclick = () => abrirFormBanco();
+$("banco-assunto").onchange = () => { avisoBanco(""); lerAssuntoBanco(); };
+
+async function apagarQuestao(q) {
+  const resumo = q.enunciado.length > 120 ? q.enunciado.slice(0, 120) + "…" : q.enunciado;
+  if (!confirm("Apagar esta questão?\n\n" + resumo + "\n\nUma cópia fica na aba \"lixeira-questoes\" da planilha.")) return;
+  const r = await chamarBanco({ acao: "bancoApagar", gid: assuntoAtual().gid, linha: q.linha, enunciado: q.enunciado });
+  if (!r) return;
+  await lerAssuntoBanco();
+  avisoBanco("✔ Questão apagada. Uma cópia ficou na aba “lixeira-questoes”.");
+}
+
+$("banco-novo-assunto").onclick = async () => {
+  const nome = (prompt("Nome do novo assunto:") || "").trim();
+  if (!nome) return;
+  const turmas = (prompt("Para quais turmas? Use 9, 1, 2 ou 3 (ex.: 1 ou 1, 2). Deixe vazio para todas:") || "").trim();
+  const r = await chamarBanco({ acao: "bancoNovoAssunto", assunto: nome, turma: turmas });
+  if (!r) return;
+  await carregarAssuntosBanco(nome);
+  avisoBanco(`Assunto criado. Para os alunos o verem: na planilha, publique a aba “${nome}” em CSV e cole o link na coluna link da aba assuntos.`);
 };
 
 function enviarParaGoogleForms(d) {
@@ -1101,7 +1368,8 @@ filtrar();
 /* ---- Navegação entre seções ---- */
 function navegar() {
   let alvo = location.hash.slice(1) || "inicio";
-  if (!["inicio", "aulas", "exercicios", "tarefas", "forum"].includes(alvo)) alvo = "inicio";
+  if (!["inicio", "aulas", "exercicios", "tarefas", "forum", "banco"].includes(alvo)) alvo = "inicio";
+  if (alvo === "banco") abrirBanco();
   document.querySelectorAll(".secao").forEach((s) => { s.hidden = s.id !== alvo; });
   $("topo").hidden = alvo === "inicio";
   document.querySelectorAll("nav a").forEach((a) => a.classList.toggle("ativo", a.hash === "#" + alvo));
