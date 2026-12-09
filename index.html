@@ -343,7 +343,8 @@ form .alt input[type="text"] { margin-top: 0; flex: 1; }
         <form id="notas-form" class="cartao" style="margin-top:16px;">
           <h3 style="margin:0 0 8px;">Nova nota</h3>
           <label class="rot" for="notas-avaliacao">Avaliação</label>
-          <input id="notas-avaliacao" type="text" maxlength="60" placeholder="Ex.: Prova 1, Trabalho, Participação" required>
+          <input id="notas-avaliacao" type="text" list="notas-avaliacoes-lista" maxlength="60" placeholder="Ex.: Prova 1, Trabalho, Participação" required>
+          <datalist id="notas-avaliacoes-lista"></datalist>
           <label class="rot" for="notas-valor">Nota (0 a 10)</label>
           <input id="notas-valor" type="number" min="0" max="10" step="0.1" required>
           <label class="rot" for="notas-tipo">Cálculo da etapa</label>
@@ -1472,6 +1473,7 @@ $("banco-ver-questoes").onclick = () => {
 /* ---- Lançamento de notas ---- */
 let notasAlunos = [];      // { nome, turma, email }
 let notasEtapas = [];
+let notasAvaliacoes = {};  // etapa -> [nomes das avaliações já criadas]
 let notasCarregado = false;
 let notasResultado = null; // último resultado carregado (lista + cálculo)
 
@@ -1499,6 +1501,17 @@ async function chamarNotas(dados) {
     notasAviso("Não foi possível concluir: " + e.message, true);
     return null;
   }
+}
+
+function preencherNotasAvaliacoes() {
+  const lista = $("notas-avaliacoes-lista");
+  lista.textContent = "";
+  const nomes = notasAvaliacoes[notasEtapaAtual()] || [];
+  nomes.forEach((n) => {
+    const o = criar("option", "", n);
+    o.value = n;
+    lista.append(o);
+  });
 }
 
 function preencherNotasAlunos() {
@@ -1533,6 +1546,7 @@ async function carregarNotasPainel() {
   if (!r) return;
   notasAlunos = r.alunos || [];
   notasEtapas = r.etapas || [];
+  notasAvaliacoes = r.avaliacoes || {};
   const turmas = [...new Set(notasAlunos.map((a) => a.turma))].filter(Boolean);
   const menuT = $("notas-turma");
   menuT.textContent = "";
@@ -1553,6 +1567,7 @@ async function carregarNotasPainel() {
   });
   if (notasEtapas.length) $("notas-etapa").value = notasEtapas[0];
   notasCarregado = true;
+  preencherNotasAvaliacoes();
   preencherNotasAlunos();
   notasAviso(notasAlunos.length ? "" : "Nenhum aluno cadastrado ainda.");
 }
@@ -1566,7 +1581,7 @@ $("notas-ir").onclick = () => {
 };
 $("notas-turma").addEventListener("change", preencherNotasAlunos);
 $("notas-aluno").addEventListener("change", carregarNotas);
-$("notas-etapa").addEventListener("change", carregarNotas);
+$("notas-etapa").addEventListener("change", () => { preencherNotasAvaliacoes(); carregarNotas(); });
 
 async function carregarNotas() {
   const a = notasAlunoAtual();
@@ -1595,15 +1610,19 @@ function mostrarNotas(r) {
     r.notas.forEach((n) => {
       const c = criar("article", "cartao");
       c.append(criar("h4", "", `${n.avaliacao} — ${formatarNota(n.valor)}${n.extra ? " (ponto extra)" : ""}`));
+      const bEditar = criar("button", "botao sec", "Editar");
+      bEditar.type = "button";
+      bEditar.onclick = () => mostrarEdicaoNota(c, n);
       const b = criar("button", "botao sec", "Apagar");
       b.type = "button";
+      b.style.marginLeft = "8px";
       b.onclick = async () => {
         if (!confirm(`Apagar a nota "${n.avaliacao}" (${formatarNota(n.valor)})?`)) return;
         const a = notasAlunoAtual();
         const rr = await chamarNotas({ acao: "notaApagar", linha: n.linha, email: a.email, etapa: notasEtapaAtual() });
         if (rr) mostrarNotas(rr);
       };
-      c.append(b);
+      c.append(bEditar, b);
       area.append(c);
     });
   }
@@ -1623,6 +1642,48 @@ function mostrarNotas(r) {
   res.append(criar("p", "suave", "Esta nota já aparece no boletim do aluno."));
 }
 
+function mostrarEdicaoNota(cartao, n) {
+  cartao.textContent = "";
+  cartao.append(criar("h4", "", "Editar nota"));
+  cartao.append(criar("label", "rot", "Avaliação"));
+  const inpAv = document.createElement("input");
+  inpAv.type = "text"; inpAv.maxLength = 60; inpAv.value = n.avaliacao;
+  inpAv.setAttribute("list", "notas-avaliacoes-lista");
+  cartao.append(inpAv);
+  cartao.append(criar("label", "rot", "Nota (0 a 10)"));
+  const inpVl = document.createElement("input");
+  inpVl.type = "number"; inpVl.min = "0"; inpVl.max = "10"; inpVl.step = "0.1"; inpVl.value = n.valor;
+  cartao.append(inpVl);
+  const rotEx = document.createElement("label");
+  rotEx.style.display = "block"; rotEx.style.marginTop = "12px";
+  const chkEx = document.createElement("input");
+  chkEx.type = "checkbox"; chkEx.checked = n.extra;
+  rotEx.append(chkEx, document.createTextNode(" Ponto extra"));
+  cartao.append(rotEx);
+  const bSalvar = criar("button", "botao", "Salvar");
+  bSalvar.type = "button"; bSalvar.style.marginTop = "12px";
+  const bCancelar = criar("button", "botao sec", "Cancelar");
+  bCancelar.type = "button"; bCancelar.style.marginLeft = "8px";
+  cartao.append(bSalvar, bCancelar);
+  bCancelar.onclick = () => mostrarNotas(notasResultado);
+  bSalvar.onclick = async () => {
+    const valor = Number(String(inpVl.value).replace(",", "."));
+    if (!inpAv.value.trim()) return notasAviso("Informe o nome da avaliação.", true);
+    if (isNaN(valor) || valor < 0 || valor > 10) return notasAviso("A nota deve estar entre 0 e 10.", true);
+    const a = notasAlunoAtual();
+    const r = await chamarNotas({
+      acao: "notaSalvar", linha: n.linha,
+      email: a.email, etapa: notasEtapaAtual(),
+      avaliacao: inpAv.value.trim(), valor,
+      tipo: $("notas-tipo").value,
+      extra: chkEx.checked
+    });
+    if (!r) return;
+    notasAviso("Nota atualizada.");
+    mostrarNotas(r);
+  };
+}
+
 $("notas-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
   const a = notasAlunoAtual();
@@ -1631,11 +1692,12 @@ $("notas-form").addEventListener("submit", async (ev) => {
   if (!etapa) return notasAviso("Informe a etapa.", true);
   const valor = Number(String($("notas-valor").value).replace(",", "."));
   if (isNaN(valor) || valor < 0 || valor > 10) return notasAviso("A nota deve estar entre 0 e 10.", true);
+  const nomeAv = $("notas-avaliacao").value.trim();
   notasAviso("Salvando...");
   const r = await chamarNotas({
     acao: "notaSalvar",
     email: a.email, etapa,
-    avaliacao: $("notas-avaliacao").value.trim(),
+    avaliacao: nomeAv,
     valor,
     tipo: $("notas-tipo").value,
     extra: $("notas-extra").checked
@@ -1645,6 +1707,9 @@ $("notas-form").addEventListener("submit", async (ev) => {
   $("notas-valor").value = "";
   $("notas-extra").checked = false;
   notasAviso("Nota salva.");
+  if (!notasAvaliacoes[etapa]) notasAvaliacoes[etapa] = [];
+  if (notasAvaliacoes[etapa].indexOf(nomeAv) < 0) notasAvaliacoes[etapa].push(nomeAv);
+  preencherNotasAvaliacoes();
   mostrarNotas(r);
 });
 
