@@ -222,12 +222,12 @@ form .alt input[type="text"] { margin-top: 0; flex: 1; }
     <input id="filtro-forum" type="search" placeholder="Filtrar dúvidas por assunto ou palavra-chave..." aria-label="Filtrar dúvidas no fórum" style="width:100%;padding:10px 14px;border:1px solid var(--borda);border-radius:8px;margin:4px 0 16px;background:#fff;">
     <div id="lista-forum"></div>
     <p class="suave vazio" hidden>Ainda não há dúvidas publicadas para esta turma.</p>
-    <p class="suave" style="margin-top:32px;"><a href="#forum" id="modo-prof" hidden>Área do professor</a>&nbsp;&nbsp;&nbsp;<a href="#banco" id="ir-banco" hidden>Gerenciar banco de questões</a></p>
+    <p class="suave" style="margin-top:32px;"><a href="#banco" id="ir-banco" hidden>Gerenciar banco de questões</a></p>
   </section>
 
   <section id="banco" class="secao" hidden>
-    <h2>Banco de questões</h2>
-    <p class="subtitulo">Área do professor: adicione, edite e apague as questões de cada assunto.</p>
+    <h2>Área do professor</h2>
+    <p class="subtitulo">Adicione, edite e apague as questões de cada assunto.</p>
     <div id="banco-login" class="cartao" hidden>
       <p>Entre na área do professor para gerenciar as questões.</p>
       <button class="botao" id="banco-entrar" type="button">Entrar</button>
@@ -324,6 +324,7 @@ form .alt input[type="text"] { margin-top: 0; flex: 1; }
         </div>
         <h3 style="margin-top:28px;">Questões deste assunto</h3>
         <div id="banco-lista"></div>
+        <p class="suave" style="margin-top:24px;"><a href="#" id="banco-sair">Sair da área do professor</a></p>
       </div>
     </div>
   </section>
@@ -1030,7 +1031,6 @@ async function painel(dados) {
 }
 
 function rotuloProf() {
-  $("modo-prof").textContent = professor() ? "Sair da área do professor" : "Área do professor";
   $("subtitulo-forum").dataset.prof = professor() ? "1" : "";
   $("ir-banco").hidden = !professor();
 }
@@ -1133,7 +1133,6 @@ function filtrarForumTexto() {
 $("filtro-forum").addEventListener("input", filtrarForumTexto);
 
 async function carregarForum() {
-  $("modo-prof").hidden = !URL_PAINEL;
   rotuloProf();
   $("lista-forum").textContent = "";
   if (!PLANILHA_FORUM) {
@@ -1238,16 +1237,14 @@ async function pedirSenha() {
   }
 }
 
-$("modo-prof").onclick = async (ev) => {
-  ev.preventDefault();
-  if (professor()) {
-    senhaProf = "";
-    try { sessionStorage.removeItem("portal-prof"); } catch (e) {}
-    carregarForum();
-    return;
-  }
-  if (await pedirSenha()) carregarForum();
-};
+// Sai da área do professor. O link fica no fim do painel, na própria área.
+function sairProf() {
+  senhaProf = "";
+  try { sessionStorage.removeItem("portal-prof"); } catch (e) {}
+  carregarForum();
+  abrirBanco();
+}
+$("banco-sair").onclick = (ev) => { ev.preventDefault(); sairProf(); };
 
 /* ---- Painel do banco de questões ---- */
 const LETRAS = ["a", "b", "c", "d", "e"];
