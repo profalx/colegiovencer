@@ -619,7 +619,16 @@ $("slogan").textContent = SLOGAN;
 // Transforma qualquer link comum do YouTube em link de incorporação
 function linkVideo(url) {
   const m = String(url).match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:[^#]*&)?v=|embed\/|shorts\/|live\/))([\w-]{11})/);
-  return m ? "https://www.youtube.com/embed/" + m[1] : "";
+  // enablejsapi=1 permite pausar o vídeo por mensagem quando o aluno sai da página
+  return m ? "https://www.youtube.com/embed/" + m[1] + "?enablejsapi=1" : "";
+}
+
+// Pausa todos os vídeos das aulas (YouTube) sem recarregar o iframe,
+// então o aluno volta e o vídeo continua de onde parou.
+function pausarVideos() {
+  document.querySelectorAll("iframe.video").forEach((f) => {
+    if (f.contentWindow) f.contentWindow.postMessage('{"event":"command","func":"pauseVideo","args":""}', "*");
+  });
 }
 
 // Aceita links https ou arquivos do próprio site
@@ -673,6 +682,9 @@ function mostrarAulas(modulos) {
       if (video) {
         const f = criar("iframe", "video");
         f.src = video; f.title = a.titulo; f.allowFullscreen = true;
+        // O atributo allow com fullscreen é o que libera o botão de tela
+        // cheia no celular (iOS/Android); sem ele o player não oferece a opção.
+        f.setAttribute("allow", "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen");
         c.append(f);
       } else {
         c.append(criar("div", "video", "▶ O vídeo da aula aparecerá aqui"));
@@ -2556,6 +2568,9 @@ atualizarAreaAluno();
 function navegar() {
   let alvo = location.hash.slice(1) || "inicio";
   if (!["inicio", "aulas", "exercicios", "tarefas", "forum", "aluno", "banco"].includes(alvo)) alvo = "inicio";
+  // Ao sair da página das aulas, pausa os vídeos: o site é de página única
+  // e o iframe ficaria tocando escondido se não fosse pausado.
+  if (alvo !== "aulas") pausarVideos();
   if (alvo === "banco") abrirBanco();
   if (alvo === "aluno") atualizarAreaAluno();
   document.querySelectorAll(".secao").forEach((s) => { s.hidden = s.id !== alvo; });
