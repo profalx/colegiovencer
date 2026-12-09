@@ -301,11 +301,12 @@ form .alt input[type="text"] { margin-top: 0; flex: 1; }
             <button class="botao sec" id="mol-limpar" type="button">Limpar tudo</button>
             <button class="botao" id="mol-inserir-enunciado" type="button">Inserir no enunciado</button>
             <button class="botao sec" id="mol-carregar-enunciado" type="button">Carregar do enunciado</button>
+            <button class="botao sec" id="mol-alinhar" type="button">Alinhar substituintes</button>
             <button class="botao" id="mol-baixar-svg" type="button">Baixar SVG</button>
             <button class="botao sec" id="mol-baixar-png" type="button">Baixar PNG</button>
             <button class="botao sec" id="mol-fechar" type="button">Fechar editor</button>
           </div>
-          <p class="suave" style="margin-top:8px;">Dica: duplo clique num átomo para trocar o rótulo dele. A imagem baixada vai para o GitHub como os arquivos acidez-q2.jpg — depois é só escrever o nome dela no campo Imagem.</p>
+          <p class="suave" style="margin-top:8px;">Dica: duplo clique num átomo para trocar o rótulo dele. O botão <strong>Alinhar substituintes</strong> acerta de uma vez todos os grupos ligados ao benzeno. A imagem baixada vai para o GitHub como os arquivos acidez-q2.jpg — depois é só escrever o nome dela no campo Imagem.</p>
         </div>
         <h3 style="margin-top:28px;">Questões deste assunto</h3>
         <div id="banco-lista"></div>
@@ -1689,15 +1690,29 @@ function molAncorar() {
     ? MOL.atomos.find((a) => a.id === MOL.selecionado.id) : null;
   return sel || { x: 320, y: 180, id: null };
 }
+/* O atomo esta num anel de 6 (benzeno)? Ai a direcao ideal do
+   substituinte e multiplo de 30 graus: -90, -30, 30, 90, 150, -150. */
+function molEmAnelDe6(atomoId) {
+  if (!atomoId) return false;
+  const segmentos = MOL.ligacoes.map((l) => {
+    const a = MOL.atomos.find((x) => x.id === l.a), b = MOL.atomos.find((x) => x.id === l.b);
+    return a && b ? { a, b } : null;
+  }).filter(Boolean);
+  return molCaminhos(segmentos).some((c) => c.fechado && c.pts.length === 6 && c.pts.some((p) => p.id === atomoId));
+}
 function molDirecaoSaida(base) {
   // Direcao para fora do vertice: oposta a soma das direcoes para os
   // vizinhos ligados a base. No vertice de cima do benzeno, os dois
   // vizinhos puxam para baixo, entao a saida e para cima, na vertical,
   // mesmo que o anel tenha sido desenhado a mao e nao seja simetrico.
-  const vizinhos = MOL.ligacoes
+  let vizinhos = MOL.ligacoes
     .filter((l) => l.a === base.id || l.b === base.id)
     .map((l) => MOL.atomos.find((a) => a.id === (l.a === base.id ? l.b : l.a)))
     .filter(Boolean);
+  // Para a bissetriz, contam so os vizinhos do anel: um substituinte ja
+  // ligado (ex.: uma OH torta) nao pode puxar a direcao para o lado dele.
+  const noAnel = vizinhos.filter((v) => molEmAnelDe6(v.id));
+  if (noAnel.length) vizinhos = noAnel;
   let sx = 0, sy = 0;
   vizinhos.forEach((v) => {
     const dx = v.x - base.x, dy = v.y - base.y;
@@ -1705,14 +1720,24 @@ function molDirecaoSaida(base) {
     sx += dx / n; sy += dy / n;
   });
   const n = Math.hypot(sx, sy);
-  if (n > 0.01) return { x: -sx / n, y: -sy / n };
-  if (!MOL.atomos.length) return { x: 1, y: 0 };
-  const cx = MOL.atomos.reduce((s, a) => s + a.x, 0) / MOL.atomos.length;
-  const cy = MOL.atomos.reduce((s, a) => s + a.y, 0) / MOL.atomos.length;
-  const dx = base.x - cx, dy = base.y - cy;
-  const m = Math.hypot(dx, dy);
-  if (m < 1) return { x: 1, y: 0 };
-  return { x: dx / m, y: dy / m };
+  let d;
+  if (n > 0.01) d = { x: -sx / n, y: -sy / n };
+  else if (!MOL.atomos.length) d = { x: 1, y: 0 };
+  else {
+    const cx = MOL.atomos.reduce((s, a) => s + a.x, 0) / MOL.atomos.length;
+    const cy = MOL.atomos.reduce((s, a) => s + a.y, 0) / MOL.atomos.length;
+    const dx = base.x - cx, dy = base.y - cy;
+    const m = Math.hypot(dx, dy);
+    d = m < 1 ? { x: 1, y: 0 } : { x: dx / m, y: dy / m };
+  }
+  // No benzeno, a direcao trava no multiplo de 30 graus mais proximo:
+  // o alinhamento inicial ja sai perfeito.
+  if (base.id && molEmAnelDe6(base.id)) {
+    const passo = Math.PI / 6;
+    const a = Math.round(Math.atan2(d.y, d.x) / passo) * passo;
+    d = { x: Math.cos(a), y: Math.sin(a) };
+  }
+  return d;
 }
 function molGrupo(tipo) {
   molSalvarEstado();
@@ -1742,6 +1767,25 @@ function molGrupo(tipo) {
     const a = por(em(48), "C"); ligar(a);
     molAdicionarLigacao(a, por(em(96), "C"), 3, false);
   }
+  MOL.selecionado = null;
+  molRender();
+}
+/* Acerta de uma vez todos os substituintes ligados ao benzeno: cada
+   grupo terminal vai para a direcao ideal (multiplo de 30 graus) a
+   48 px do carbono. Serve para arrumar uma estrutura ja desenhada. */
+function molAlinhar() {
+  if (!MOL.atomos.length) return;
+  molSalvarEstado();
+  MOL.atomos.forEach((a) => {
+    const ligs = MOL.ligacoes.filter((l) => l.a === a.id || l.b === a.id);
+    if (ligs.length !== 1) return;
+    const l = ligs[0];
+    const base = MOL.atomos.find((x) => x.id === (l.a === a.id ? l.b : l.a));
+    if (!base || !molEmAnelDe6(base.id)) return;
+    const d = molDirecaoSaida(base);
+    a.x = Math.round(base.x + 48 * d.x);
+    a.y = Math.round(base.y + 48 * d.y);
+  });
   MOL.selecionado = null;
   molRender();
 }
@@ -1820,6 +1864,7 @@ $("mol-carregar-enunciado").onclick = () => {
 };
 $("mol-fechar").onclick = () => { $("editor-estrutural").hidden = true; };
 $("mol-desfazer").onclick = molDesfazer;
+$("mol-alinhar").onclick = molAlinhar;
 $("mol-limpar").onclick = () => {
   if (!MOL.atomos.length && !MOL.ligacoes.length) return;
   if (!confirm("Apagar toda a estrutura?")) return;
@@ -1902,6 +1947,14 @@ $("mol-svg").addEventListener("pointerup", () => { molArrastando = null; });
    base, com um pequeno encaixe quando o clique ja esta perto da
    vertical, da horizontal ou de uma diagonal. */
 function molPosicaoLigada(base, p) {
+  // Num carbono do benzeno, o clique so escolhe o vertice: a direcao e
+  // a ideal daquele vertice (multiplo de 30 graus), nao importa onde o
+  // clique caiu. Travar no multiplo mais proximo do clique erraria:
+  // um clique a -54 graus iria para -60, quando o certo e -30.
+  if (base.id && molEmAnelDe6(base.id)) {
+    const d = molDirecaoSaida(base);
+    return { x: Math.round(base.x + 48 * d.x), y: Math.round(base.y + 48 * d.y) };
+  }
   const ang = molAnguloEncaixado(Math.atan2(p.y - base.y, p.x - base.x), 12);
   return { x: Math.round(base.x + 48 * Math.cos(ang)), y: Math.round(base.y + 48 * Math.sin(ang)) };
 }
