@@ -52,9 +52,6 @@ h3 { margin: 28px 0 12px; font-size: 1.05rem; }
 .cartao { background: var(--cinza); border: 1px solid var(--borda); border-radius: 12px; padding: 20px; margin-bottom: 16px; overflow-wrap: anywhere; }
 .cartao h4 { font-size: 1rem; margin-bottom: 4px; white-space: pre-line; }
 .enunciado-lista { list-style: none; margin: 10px 0 10px 4px; padding-left: 12px; border-left: 3px solid #D2E3FC; }
-.aviso-duvida { border-top: 1px solid var(--borda); padding: 12px 0; }
-.aviso-duvida:first-child { border-top: 0; padding-top: 4px; }
-.aviso-duvida p { margin: 4px 0; }
 .enunciado-lista li { margin: 4px 0; font-weight: 500; }
 .suave { color: var(--texto-suave); font-size: .9rem; }
 .botao { display: inline-block; background: var(--azul); color: #fff; border: 0; border-radius: 6px; padding: 9px 18px; cursor: pointer; text-decoration: none; margin-top: 12px; }
@@ -239,10 +236,13 @@ form .alt input[type="text"] { margin-top: 0; flex: 1; }
       <div id="banco-avisos" class="cartao" style="margin-bottom:16px;">
         <h3 style="margin:0 0 4px;">Fórum — dúvidas aguardando resposta</h3>
         <p class="suave" id="banco-avisos-resumo" aria-live="polite">Carregando...</p>
-        <div id="banco-avisos-lista"></div>
-        <div style="margin-top:12px;">
+        <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="botao" id="banco-avisos-ver" type="button" hidden>Ver dúvidas no fórum</button>
           <button class="botao sec" id="banco-avisos-atualizar" type="button">Atualizar</button>
         </div>
+      </div>
+      <div style="margin-bottom:16px;">
+        <button class="botao sec" id="banco-ir-questoes" type="button">Banco de questões</button>
       </div>
       <label class="rot" for="banco-assunto" style="margin-top:0;">Assunto</label>
       <select id="banco-assunto"></select>
@@ -1186,15 +1186,14 @@ function irParaDuvida(linha) {
 /* ---- Quadro de avisos do forum (Area do professor) ---- */
 const CHAVE_VISTAS = "portal-prof-vistas";
 async function carregarAvisosForum() {
-  const resumo = $("banco-avisos-resumo"), lista = $("banco-avisos-lista");
-  if (!resumo || !lista) return;
+  const resumo = $("banco-avisos-resumo"), ver = $("banco-avisos-ver");
+  if (!resumo || !ver) return;
+  ver.hidden = true;
   if (!PLANILHA_FORUM) {
     resumo.textContent = "O fórum de exemplo não tem avisos.";
-    lista.textContent = "";
     return;
   }
   resumo.textContent = "Carregando...";
-  lista.textContent = "";
   try {
     const todas = duvidasDaPlanilha(await baixarCSV(PLANILHA_FORUM), true);
     const pendentes = todas.filter((d) => !d.resposta || !d.publicado).reverse();
@@ -1205,25 +1204,11 @@ async function carregarAvisosForum() {
     if (!pendentes.length) {
       resumo.textContent = "Nenhuma dúvida aguardando resposta.";
     } else {
-      resumo.textContent = `${pendentes.length} dúvida${pendentes.length === 1 ? "" : "s"} aguardando resposta` +
+      resumo.textContent = `Você tem ${pendentes.length} dúvida${pendentes.length === 1 ? "" : "s"} aguardando resposta` +
         (novas.length ? ` — ${novas.length} nova${novas.length === 1 ? "" : "s"} desde sua última visita.` : ".");
+      ver.hidden = false;
+      ver.onclick = () => { alvoDuvida = pendentes[0].linha; location.hash = "forum"; };
     }
-    pendentes.forEach((d) => {
-      const item = criar("div", "aviso-duvida");
-      item.append(criar("strong", "", (d.nome ? d.nome + " — " : "") + (d.assunto || "Dúvida")));
-      item.append(criar("p", "suave", d.texto.length > 140 ? d.texto.slice(0, 140) + "…" : d.texto));
-      const marcas = [];
-      if (novas.includes(d)) marcas.push("Nova");
-      marcas.push(d.resposta ? "Respondida" : "Sem resposta");
-      if (!d.publicado) marcas.push("Oculta dos alunos");
-      item.append(criar("p", "suave", marcas.join(" · ")));
-      const btn = criar("button", "botao sec");
-      btn.type = "button";
-      btn.textContent = "Responder";
-      btn.onclick = () => { alvoDuvida = d.linha; location.hash = "forum"; };
-      item.append(btn);
-      lista.append(item);
-    });
     try { localStorage.setItem(CHAVE_VISTAS, JSON.stringify(pendentes.map((d) => d.linha))); } catch (e) {}
   } catch (e) {
     console.error(e);
@@ -1231,6 +1216,10 @@ async function carregarAvisosForum() {
   }
 }
 $("banco-avisos-atualizar").onclick = carregarAvisosForum;
+$("banco-ir-questoes").onclick = () => {
+  $("banco-assunto").scrollIntoView({ block: "start" });
+  $("banco-assunto").focus({ preventScroll: true });
+};
 
 // Pede a senha e confere no painel. Devolve true se estiver correta.
 async function pedirSenha() {
